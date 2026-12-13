@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "973614165846",
+    "project_id": "aqra-project",
+    "storage_bucket": "aqra-project.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:973614165846:android:2ee2783e2dfefbe1f070f7",
+        "android_client_info": {
+          "package_name": "com.akre.hawar.hawarhatin_akre"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBmAiUON_7ub8lJLFCGBMVxG8oUFULz8Ag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
