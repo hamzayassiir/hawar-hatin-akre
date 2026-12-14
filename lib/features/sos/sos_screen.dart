@@ -37,6 +37,9 @@ class _SosScreenState extends State<SosScreen>
   bool _beaconFlashRed = false;
   String _incidentType = 'تەندروستی';
   String? _sosImageBase64;
+  Uint8List? _sosImageBytes;
+
+  bool get _isSosUnlocked => _sosImageBase64 != null;
 
   static const _incidentTypes = [
     ('تەندروستی', Icons.medical_services_rounded),
@@ -74,7 +77,12 @@ class _SosScreenState extends State<SosScreen>
             _shakeCount = 0;
             SystemSound.play(SystemSoundType.alert);
             HapticFeedback.heavyImpact();
-            if (mounted) _triggerSos();
+            if (!mounted) return;
+            if (!_isSosUnlocked) {
+              _requireLivePhotoFirst();
+            } else {
+              _triggerSos();
+            }
           }
         }
       }
@@ -99,15 +107,46 @@ class _SosScreenState extends State<SosScreen>
   }
 
   Future<void> _captureSosPhoto() async {
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.camera,
-      imageQuality: 30,
-      maxWidth: 480,
-    );
-    if (file != null) {
-      final bytes = await file.readAsBytes();
-      setState(() => _sosImageBase64 = base64Encode(bytes));
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.camera, // تەنها کامێرای ڕاستەوخۆ (گەلەری قەدەغەیە)
+        imageQuality: 35,
+        maxWidth: 640,
+      );
+      if (file != null) {
+        final bytes = await file.readAsBytes();
+        if (mounted) {
+          setState(() {
+            _sosImageBytes = bytes;
+            _sosImageBase64 = base64Encode(bytes);
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تکایە ڕێگەپێدانی کامێرا بۆ ئەپەکە چالاک بکە.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
+  }
+
+  void _requireLivePhotoFirst() {
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('تکایە سەرەتا وێنەی ڕاستەوخۆی شوێنی ڕووداوەکە بگرە!'),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    _captureSosPhoto();
   }
 
   Future<void> _shareImSafe() async {
@@ -146,6 +185,13 @@ class _SosScreenState extends State<SosScreen>
 
   void _startHold() {
     if (_sending) return;
+
+    // ڕێگریکردن لە داگرتنی SOS تا وێنەی ڕاستەوخۆ نەگیرێت
+    if (!_isSosUnlocked) {
+      _requireLivePhotoFirst();
+      return;
+    }
+
     _holdTimer?.cancel();
     const tickMs = 40;
     const totalMs = 1500;
@@ -191,6 +237,11 @@ class _SosScreenState extends State<SosScreen>
   }
 
   Future<void> _triggerSos() async {
+    if (!_isSosUnlocked) {
+      _requireLivePhotoFirst();
+      return;
+    }
+
     setState(() => _sending = true);
 
     final prefs = await SharedPreferences.getInstance();
@@ -223,11 +274,13 @@ class _SosScreenState extends State<SosScreen>
         setState(() {
           _activeSosId = docRef.id;
           _sosImageBase64 = null;
+          _sosImageBytes = null;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content:
                 Text('داواکاریی SOS ($_incidentType) بە سەرکەوتوویی نێردرا.'),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -238,6 +291,7 @@ class _SosScreenState extends State<SosScreen>
             content: Text(
               'ئینتەرنێت لاوازە؛ دەتوانیت بە SMSی GPS بێ ئینتەرنێت بینێریت.',
             ),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -426,6 +480,7 @@ class _SosScreenState extends State<SosScreen>
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
+    final isUnlocked = _isSosUnlocked;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
@@ -467,7 +522,7 @@ class _SosScreenState extends State<SosScreen>
             ),
             const SizedBox(height: 18),
 
-            // دوگمەی SOS بە ئەنیمەیشنی شەپۆل (Pulse)
+            // دوگمەی SOS (قفڵکراوە تا وێنەی ڕاستەوخۆ نەگیرێت)
             GestureDetector(
               onTapDown: (_) => _startHold(),
               onTapUp: (_) => _cancelHold(),
@@ -478,47 +533,59 @@ class _SosScreenState extends State<SosScreen>
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    AnimatedBuilder(
-                      animation: _pulseCtrl,
-                      builder: (_, __) {
-                        final size = 165 + (_pulseCtrl.value * 55);
-                        final opacity = (1 - _pulseCtrl.value) * 0.35;
-                        return Container(
-                          width: size,
-                          height: size,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppTheme.primaryRed.withValues(alpha: opacity),
-                          ),
-                        );
-                      },
-                    ),
+                    if (isUnlocked)
+                      AnimatedBuilder(
+                        animation: _pulseCtrl,
+                        builder: (_, __) {
+                          final size = 165 + (_pulseCtrl.value * 55);
+                          final opacity = (1 - _pulseCtrl.value) * 0.35;
+                          return Container(
+                            width: size,
+                            height: size,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppTheme.primaryRed
+                                  .withValues(alpha: opacity),
+                            ),
+                          );
+                        },
+                      ),
                     SizedBox(
                       width: 184,
                       height: 184,
                       child: CircularProgressIndicator(
                         value: _sending ? null : _holdProgress,
                         strokeWidth: 7,
-                        backgroundColor:
-                            AppTheme.primaryRed.withValues(alpha: 0.16),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppTheme.primaryRed,
+                        backgroundColor: (isUnlocked
+                                ? AppTheme.primaryRed
+                                : Colors.grey.shade600)
+                            .withValues(alpha: 0.16),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isUnlocked
+                              ? AppTheme.primaryRed
+                              : Colors.grey.shade500,
                         ),
                       ),
                     ),
-                    Container(
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
                       width: 160,
                       height: 160,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [AppTheme.primaryRed, AppTheme.darkRed],
+                        gradient: LinearGradient(
+                          colors: isUnlocked
+                              ? const [AppTheme.primaryRed, AppTheme.darkRed]
+                              : [Colors.grey.shade700, Colors.grey.shade800],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: AppTheme.primaryRed.withValues(alpha: 0.45),
+                            color: (isUnlocked
+                                    ? AppTheme.primaryRed
+                                    : Colors.black)
+                                .withValues(alpha: isUnlocked ? 0.45 : 0.25),
                             blurRadius: 28,
                             spreadRadius: 2,
                           ),
@@ -527,19 +594,28 @@ class _SosScreenState extends State<SosScreen>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(
-                            Icons.sos_rounded,
-                            size: 48,
+                          Icon(
+                            isUnlocked
+                                ? Icons.sos_rounded
+                                : Icons.lock_rounded,
+                            size: isUnlocked ? 48 : 40,
                             color: Colors.white,
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            _sending ? '...' : app.t('sos_hold'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12.5,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              _sending
+                                  ? '...'
+                                  : (isUnlocked
+                                      ? app.t('sos_hold')
+                                      : 'قفڵکراوە\nسەرەتا وێنە بگرە'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                         ],
@@ -550,22 +626,58 @@ class _SosScreenState extends State<SosScreen>
               ),
             ),
 
-            TextButton.icon(
-              onPressed: _captureSosPhoto,
-              icon: Icon(
-                _sosImageBase64 == null
-                    ? Icons.camera_alt_rounded
-                    : Icons.check_circle_rounded,
-                size: 18,
-                color: _sosImageBase64 == null
-                    ? AppTheme.accentBlue
-                    : Colors.green,
-              ),
-              label: Text(
-                _sosImageBase64 == null
-                    ? 'هاوپێچکردنی وێنەی ڕووداو (ئارەزوومەندانە)'
-                    : 'وێنەی ڕووداو هاوپێچ کرا ✓',
-                style: const TextStyle(fontSize: 12.5),
+            const SizedBox(height: 6),
+
+            // کارتی ناچاریی گرتنی وێنەی ڕاستەوخۆ + پیشاندانی وێنە گیراوەکە
+            InkWell(
+              onTap: _captureSosPhoto,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isUnlocked
+                      ? Colors.green.withValues(alpha: 0.15)
+                      : Colors.orange.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isUnlocked ? Colors.green : Colors.orange,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_sosImageBytes != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.memory(
+                          _sosImageBytes!,
+                          width: 28,
+                          height: 28,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ] else ...[
+                      const Icon(
+                        Icons.camera_alt_rounded,
+                        color: Colors.orange,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(
+                      isUnlocked
+                          ? 'وێنەی ڕووداو گیراوە (گۆڕین)'
+                          : 'گرتنی وێنەی ڕاستەوخۆی ڕووداو (ناچاری)',
+                      style: TextStyle(
+                        color: isUnlocked ? Colors.green : Colors.orange,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
 
