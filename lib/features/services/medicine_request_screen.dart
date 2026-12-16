@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/akre_constants.dart';
@@ -20,12 +22,20 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
   String _selectedArea = AkreConstants.akreAreas.first;
   String? _imageBase64;
   String? _activeRequestId;
+  String? _notifiedAcceptedId;
   bool _sending = false;
 
   @override
   void initState() {
     super.initState();
     _loadActiveRequest();
+  }
+
+  @override
+  void dispose() {
+    _medNameCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadActiveRequest() async {
@@ -37,14 +47,25 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
   }
 
   Future<void> _pickPhoto(ImageSource source) async {
-    final file = await ImagePicker().pickImage(
-      source: source,
-      imageQuality: 35,
-      maxWidth: 480,
-    );
-    if (file != null) {
-      final bytes = await file.readAsBytes();
-      setState(() => _imageBase64 = base64Encode(bytes));
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 35,
+        maxWidth: 480,
+      );
+      if (file != null && mounted) {
+        final bytes = await file.readAsBytes();
+        setState(() => _imageBase64 = base64Encode(bytes));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تکایە ڕێگەپێدانی کامێرا/گەلەری چالاک بکە.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
@@ -53,6 +74,7 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('تکایە ناوی دەرمان بنووسە یان وێنەی ڕەچەتەکە دابنێ.'),
+          behavior: SnackBarBehavior.floating,
         ),
       );
       return;
@@ -79,6 +101,7 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
       if (mounted) {
         setState(() {
           _activeRequestId = docRef.id;
+          _notifiedAcceptedId = null;
           _medNameCtrl.clear();
           _notesCtrl.clear();
           _imageBase64 = null;
@@ -92,11 +115,22 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
   Future<void> _clearActiveRequest() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('active_med_req_id');
-    setState(() => _activeRequestId = null);
+    setState(() {
+      _activeRequestId = null;
+      _notifiedAcceptedId = null;
+    });
+  }
+
+  Future<void> _openPharmacyLocation(double lat, double lng) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Widget _buildActiveTracker() {
     if (_activeRequestId == null) return const SizedBox.shrink();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return StreamBuilder<DocumentSnapshot>(
       stream: FirebaseFirestore.instance
@@ -119,10 +153,26 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
           final lat = (data['pharmacyLat'] as num?)?.toDouble();
           final lng = (data['pharmacyLng'] as num?)?.toDouble();
 
+          if (_notifiedAcceptedId != _activeRequestId) {
+            _notifiedAcceptedId = _activeRequestId;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'سەیدەلیەی ($phName) داواکارییەکەی قبوڵ کرد و لۆکەیشنەکەی نارد!',
+                  ),
+                  backgroundColor: Colors.green.shade700,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            });
+          }
+
           return Card(
-            color: Colors.green.shade50,
+            color: isDark ? const Color(0xFF0F291E) : Colors.green.shade50,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               side: BorderSide(color: Colors.green.shade600, width: 1.5),
             ),
             margin: const EdgeInsets.only(bottom: 18),
@@ -133,12 +183,18 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, color: Colors.green.shade700),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: Colors.green.shade500,
+                      ),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
-                          'دەرمانەکەت دۆزرایەوە!',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          'دەرمانەکەت دۆزرایەوە و لۆکەیشن نێردرا!',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -150,18 +206,127 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
                   const Divider(),
                   Text(
                     'سەیدەلیە: $phName',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14.5,
+                    ),
                   ),
-                  if (phAddress.isNotEmpty) Text('ناونیشان: $phAddress'),
+                  if (phAddress.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('ناونیشان: $phAddress'),
+                    ),
                   if (phPrice.isNotEmpty)
-                    Text(
-                      'نرخ: $phPrice',
-                      style: TextStyle(
-                        color: Colors.green.shade800,
-                        fontWeight: FontWeight.bold,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        'نرخ: $phPrice',
+                        style: TextStyle(
+                          color: Colors.green.shade400,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                  if (phNote.isNotEmpty) Text('تێبینیی سەیدەلیە: $phNote'),
+                  if (phNote.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('تێبینیی سەیدەلیە: $phNote'),
+                    ),
+                  if (lat != null && lng != null) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        height: 165,
+                        child: Stack(
+                          children: [
+                            FlutterMap(
+                              options: MapOptions(
+                                initialCenter: LatLng(lat, lng),
+                                initialZoom: 15.5,
+                                interactionOptions: const InteractionOptions(
+                                  flags: InteractiveFlag.none,
+                                ),
+                              ),
+                              children: [
+                                TileLayer(
+                                  urlTemplate:
+                                      'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=ar',
+                                  userAgentPackageName:
+                                      'com.akre.hawarhatin_akre',
+                                ),
+                                MarkerLayer(
+                                  markers: [
+                                    Marker(
+                                      point: LatLng(lat, lng),
+                                      width: 44,
+                                      height: 44,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.green.shade700,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 2.5,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.local_pharmacy_rounded,
+                                          color: Colors.white,
+                                          size: 22,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            Positioned.fill(
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => _openPharmacyLocation(lat, lng),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 8,
+                              left: 8,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.location_on_rounded,
+                                      color: Colors.greenAccent,
+                                      size: 14,
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'کرتە بکە بۆ ڕێنمایی ڕێگا',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -170,23 +335,21 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.secondaryBlue,
+                              foregroundColor: Colors.white,
                             ),
-                            onPressed: () {
-                              final uri = Uri.parse(
-                                'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng',
-                              );
-                              launchUrl(uri, mode: LaunchMode.externalApplication);
-                            },
+                            onPressed: () => _openPharmacyLocation(lat, lng),
                             icon: const Icon(Icons.directions_rounded),
                             label: const Text('ڕێنمایی نەخشە'),
                           ),
                         ),
                       if (phPhone.isNotEmpty) ...[
-                        const SizedBox(width: 8),
+                        if (lat != null && lng != null)
+                          const SizedBox(width: 8),
                         Expanded(
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.green.shade700,
+                              foregroundColor: Colors.white,
                             ),
                             onPressed: () =>
                                 launchUrl(Uri(scheme: 'tel', path: phPhone)),
@@ -204,7 +367,11 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
         }
 
         return Card(
-          color: Colors.orange.shade50,
+          color: isDark ? const Color(0xFF2B1D0E) : Colors.orange.shade50,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: Colors.orange.shade700),
+          ),
           margin: const EdgeInsets.only(bottom: 18),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -259,8 +426,9 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
             items: AkreConstants.akreAreas
                 .map((a) => DropdownMenuItem(value: a, child: Text(a)))
                 .toList(),
-            onChanged: (v) =>
-                setState(() => _selectedArea = v ?? AkreConstants.akreAreas.first),
+            onChanged: (v) => setState(
+              () => _selectedArea = v ?? AkreConstants.akreAreas.first,
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -304,10 +472,16 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
           ],
           const SizedBox(height: 16),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green.shade700,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
             onPressed: _sending ? null : _submitRequest,
             icon: const Icon(Icons.send_rounded),
-            label: Text(_sending ? 'دەنێردرێت...' : 'ناردن بۆ هەموو سەیدەلییەکان'),
+            label: Text(
+              _sending ? 'دەنێردرێت...' : 'ناردن بۆ هەموو سەیدەلییەکان',
+            ),
           ),
         ],
       ),

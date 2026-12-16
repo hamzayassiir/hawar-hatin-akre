@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/constants/akre_constants.dart';
 import '../../core/theme/app_theme.dart';
 
 class DoctorsDirectoryScreen extends StatefulWidget {
@@ -74,139 +73,10 @@ class _DoctorsDirectoryScreenState extends State<DoctorsDirectoryScreen> {
     );
   }
 
-  void _openAddDoctorSheet() {
-    final nameCtrl = TextEditingController();
-    final hoursCtrl = TextEditingController(text: '٤ی ئێوارە تا ٩ی شەو');
-    final phoneCtrl = TextEditingController();
-    final addressCtrl = TextEditingController();
-    String specialty = _specialties[1];
-    String area = AkreConstants.akreAreas.first;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: StatefulBuilder(
-          builder: (ctx, setModalState) => SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'زیادکردنی پزیشک، تاقیگە یان سۆنەر',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'ناوی پزیشک یان سەنتەر',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: specialty,
-                  decoration: const InputDecoration(
-                    labelText: 'پسپۆڕی',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: _specialties
-                      .where((s) => s != 'هەمووی')
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                      .toList(),
-                  onChanged: (v) =>
-                      setModalState(() => specialty = v ?? _specialties[1]),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: area,
-                  decoration: const InputDecoration(
-                    labelText: 'ناوچە لە ئاکرێ',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: AkreConstants.akreAreas
-                      .map((a) => DropdownMenuItem(value: a, child: Text(a)))
-                      .toList(),
-                  onChanged: (v) => setModalState(
-                    () => area = v ?? AkreConstants.akreAreas.first,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: addressCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'ناونیشانی نۆرینگە',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: hoursCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'کاتی دەوام',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'ژمارەی نۆرەگرتن',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                ElevatedButton(
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty ||
-                        phoneCtrl.text.trim().isEmpty) {
-                      return;
-                    }
-                    await FirebaseFirestore.instance.collection('doctors').add({
-                      'name': nameCtrl.text.trim(),
-                      'specialty': specialty,
-                      'area': area,
-                      'address': addressCtrl.text.trim(),
-                      'hours': hoursCtrl.text.trim(),
-                      'phone': phoneCtrl.text.trim(),
-                      'ratingSum': 0,
-                      'ratingCount': 0,
-                      'createdAt': FieldValue.serverTimestamp(),
-                    });
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('پاشەکەوتکردن'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('ڕێبەری پزیشک و تاقیگەکانی ئاکرێ')),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppTheme.secondaryBlue,
-        foregroundColor: Colors.white,
-        onPressed: _openAddDoctorSheet,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('زیادکردن'),
-      ),
       body: Column(
         children: [
           Padding(
@@ -270,14 +140,15 @@ class _DoctorsDirectoryScreenState extends State<DoctorsDirectoryScreen> {
                   );
                 }
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 80),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
                   itemCount: docs.length,
                   itemBuilder: (context, i) {
                     final doc = docs[i];
                     final d = doc.data() as Map;
                     final sum = (d['ratingSum'] as num?)?.toDouble() ?? 0;
                     final count = (d['ratingCount'] as num?)?.toInt() ?? 0;
-                    final avg = count > 0 ? (sum / count).toStringAsFixed(1) : '-';
+                    final avg =
+                        count > 0 ? (sum / count).toStringAsFixed(1) : '-';
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
@@ -295,11 +166,14 @@ class _DoctorsDirectoryScreenState extends State<DoctorsDirectoryScreen> {
                             Expanded(
                               child: Text(
                                 '${d['name'] ?? ''}',
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             InkWell(
-                              onTap: () => _openRateDialog(doc, '${d['name'] ?? ''}'),
+                              onTap: () =>
+                                  _openRateDialog(doc, '${d['name'] ?? ''}'),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [

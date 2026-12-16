@@ -26,6 +26,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   static const _bloodTypes = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
+  static const _languageOptions = [
+    (AppLanguage.sorani, 'کوردی (سۆرانی)'),
+    (AppLanguage.badini, 'کوردی (بادینی)'),
+    (AppLanguage.arabic, 'العربية'),
+    (AppLanguage.english, 'English'),
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +71,85 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SnackBar(content: Text('زانیاریی کارتی پزیشکی پاشەکەوت کرا ✓')),
       );
     }
+  }
+
+  String _languageLabel(AppLanguage lang) {
+    return switch (lang) {
+      AppLanguage.sorani => 'کوردی (سۆرانی)',
+      AppLanguage.badini => 'کوردی (بادینی)',
+      AppLanguage.arabic => 'العربية',
+      AppLanguage.english => 'English',
+    };
+  }
+
+  void _openLanguageSheet(AppController app) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: Colors.grey.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            Text(
+              app.t('language'),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            ..._languageOptions.map((item) {
+              final selected = app.language == item.$1;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: selected ? AppTheme.primaryRed : Colors.transparent,
+                    width: 1.5,
+                  ),
+                ),
+                child: ListTile(
+                  leading: Icon(
+                    Icons.language_rounded,
+                    color: selected ? AppTheme.primaryRed : Colors.grey,
+                  ),
+                  title: Text(
+                    item.$2,
+                    style: TextStyle(
+                      fontWeight:
+                          selected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                  trailing: selected
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppTheme.primaryRed,
+                        )
+                      : null,
+                  onTap: () async {
+                    await app.setLanguage(item.$1);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
   }
 
   void _openEditMedicalSheet() {
@@ -205,6 +291,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _buildDeveloperCard(AppController app) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? const [Color(0xFF0F172A), Color(0xFF1E293B)]
+              : const [Color(0xFFF8FAFC), Color(0xFFEFF6FF)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppTheme.accentBlue.withValues(alpha: isDark ? 0.35 : 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: AppTheme.accentBlue.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.code_rounded,
+              color: AppTheme.accentBlue,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  app.t('developed_by'),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  app.t('developer_name'),
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            Icons.verified_rounded,
+            color: AppTheme.accentBlue,
+            size: 22,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
@@ -242,6 +392,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Card(
           child: Column(
             children: [
+              ListTile(
+                leading: const Icon(
+                  Icons.language_rounded,
+                  color: AppTheme.primaryRed,
+                ),
+                title: Text(
+                  app.t('language'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  _languageLabel(app.language),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                onTap: () => _openLanguageSheet(app),
+              ),
+              const Divider(height: 1),
               SwitchListTile(
                 secondary: const Icon(
                   Icons.vibration_rounded,
@@ -268,12 +438,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Icons.dark_mode_rounded,
                   color: AppTheme.accentBlue,
                 ),
-                title: const Text(
-                  'دۆخی تاریک (Dark Mode)',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                title: Text(
+                  app.t('dark_mode'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
                 ),
                 value: app.isDark,
-                onChanged: (v) => app.setDark(v),   
+                onChanged: (v) => app.setDark(v),
               ),
             ],
           ),
@@ -332,8 +505,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onTap: _openSuggestionDialog,
         ),
         _portalTile(
-          title: 'دەربارەی هاوار هاتن - ئاکرێ',
-          subtitle: 'وەشان و زانیاریی گەشەپێدەر',
+          title: app.t('about_app'),
+          subtitle: '${app.t('developed_by')}: ${app.t('developer_name')}',
           icon: Icons.info_rounded,
           color: AppTheme.accentBlue,
           onTap: () => Navigator.push(
@@ -341,6 +514,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             MaterialPageRoute(builder: (_) => const AboutScreen()),
           ),
         ),
+
+        // کارتی دروستکەری بەرنامەکە
+        _buildDeveloperCard(app),
       ],
     );
   }

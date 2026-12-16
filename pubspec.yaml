@@ -29,6 +29,7 @@ dependencies:
   sensors_plus: ^7.1.1
   http: ^1.7.0
   google_fonts: ^9.0.0
+  firebase_storage: ^14.2.0
 
 dev_dependencies:
   flutter_test:

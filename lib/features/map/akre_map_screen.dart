@@ -185,10 +185,12 @@ class _AkreMapScreenState extends State<AkreMapScreen> {
 
   String _tileUrl(_MapStyle style) {
     return switch (style) {
+      // نوێترین وێنەی مانگی دەستکرد + ناوی شەقام و شوێنەکان
       _MapStyle.satellite =>
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&hl=ar',
+      // نوێترین نەخشەی شەقام و باڵەخانەکان (بۆ دۆخی ئاسایی و تاریک)
       _MapStyle.standard || _MapStyle.dark =>
-        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=ar',
     };
   }
 
@@ -627,7 +629,8 @@ class _AkreMapScreenState extends State<AkreMapScreen> {
   }
 
   Widget _buildSearchBar(bool isDark) {
-    final results = _showSearchResults ? _filteredSearchResults() : <_SearchPlace>[];
+    final results =
+        _showSearchResults ? _filteredSearchResults() : <_SearchPlace>[];
 
     return Column(
       mainAxisSize: MainAxisSize.min,

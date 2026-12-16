@@ -38,6 +38,13 @@ class _PharmacyLoginViewState extends State<_PharmacyLoginView> {
   bool _loading = false;
   String? _error;
 
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _login() async {
     setState(() {
       _loading = true;
@@ -62,7 +69,9 @@ class _PharmacyLoginViewState extends State<_PharmacyLoginView> {
           });
         }
       }
-      await FirebaseMessaging.instance.subscribeToTopic('pharmacies_akre');
+      try {
+        await FirebaseMessaging.instance.subscribeToTopic('pharmacies_akre');
+      } catch (_) {}
     } on FirebaseAuthException catch (e) {
       setState(() => _error = 'ئیمەیڵ یان وشەی نهێنی هەڵەیە (${e.code})');
     } finally {
@@ -120,6 +129,8 @@ class _PharmacyLoginViewState extends State<_PharmacyLoginView> {
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.green.shade700,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onPressed: _loading ? null : _login,
                   child: _loading
@@ -165,26 +176,40 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
     _loadProfile();
   }
 
-  Future<void> _loadProfile() async {
-    await FirebaseMessaging.instance.subscribeToTopic('pharmacies_akre');
-    final doc = await FirebaseFirestore.instance
-        .collection('pharmacy_accounts')
-        .doc(widget.user.uid)
-        .get();
-    if (doc.exists && mounted) {
-      final data = doc.data()!;
-      setState(() {
-        _nameCtrl.text = '${data['name'] ?? ''}';
-        _phoneCtrl.text = '${data['phone'] ?? ''}';
-        _addressCtrl.text = '${data['address'] ?? ''}';
-        _lat = (data['lat'] as num?)?.toDouble();
-        _lng = (data['lng'] as num?)?.toDouble();
-      });
-    }
-    if (mounted) setState(() => _loadingProfile = false);
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _addressCtrl.dispose();
+    super.dispose();
   }
 
-  Future<void> _saveProfile() async {
+  Future<void> _loadProfile() async {
+    try {
+      await FirebaseMessaging.instance.subscribeToTopic('pharmacies_akre');
+    } catch (_) {}
+
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('pharmacy_accounts')
+          .doc(widget.user.uid)
+          .get();
+      if (doc.exists && mounted) {
+        final data = doc.data()!;
+        setState(() {
+          _nameCtrl.text = '${data['name'] ?? ''}';
+          _phoneCtrl.text = '${data['phone'] ?? ''}';
+          _addressCtrl.text = '${data['address'] ?? ''}';
+          _lat = (data['lat'] as num?)?.toDouble();
+          _lng = (data['lng'] as num?)?.toDouble();
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loadingProfile = false);
+    }
+  }
+
+  Future<void> _saveProfile({bool showMessage = true}) async {
     await FirebaseFirestore.instance
         .collection('pharmacy_accounts')
         .doc(widget.user.uid)
@@ -199,50 +224,92 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
-    if (mounted) {
+    if (showMessage && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('زانیاری و لۆکەیشنی سەیدەلییەکە پاشەکەوت کرا.'),
+          behavior: SnackBarBehavior.floating,
         ),
       );
     }
   }
 
-  Future<void> _captureGps() async {
+  Future<bool> _captureGps({bool silent = false}) async {
     setState(() => _gettingLoc = true);
     try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('تکایە خزمەتگوزاریی GPSی مۆبایلەکەت داگیرسێنە.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return false;
+      }
+
       var perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) {
         perm = await Geolocator.requestPermission();
       }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('تکایە ڕێگەپێدانی شوێن (Location) بۆ ئەپەکە چالاک بکە.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return false;
+      }
+
       final pos = await Geolocator.getCurrentPosition();
-      setState(() {
-        _lat = pos.latitude;
-        _lng = pos.longitude;
-      });
-      await _saveProfile();
+      if (mounted) {
+        setState(() {
+          _lat = pos.latitude;
+          _lng = pos.longitude;
+        });
+      }
+      await _saveProfile(showMessage: !silent);
+      return true;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تکایە GPSی مۆبایلەکەت داگیرسێنە.')),
+          const SnackBar(
+            content: Text('نەتوانرا شوێنی GPS وەربگیرێت؛ دڵنیابە GPS کراوەیە.'),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
+      return false;
     } finally {
       if (mounted) setState(() => _gettingLoc = false);
     }
   }
 
   Future<void> _acceptRequest(DocumentSnapshot doc) async {
-    if (_nameCtrl.text.trim().isEmpty || _lat == null || _lng == null) {
+    // ئەگەر ناوی سەیدەلیە نەنووسرابوو ئاگاداری دەکاتەوە
+    if (_nameCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'تکایە سەرەتا لە سەرەوە ناو و لۆکەیشنی GPSی سەیدەلییەکەت پاشەکەوت بکە.',
-          ),
+          content: Text('تکایە سەرەتا لە سەرەوە ناوی سەیدەلییەکەت بنووسە.'),
+          behavior: SnackBarBehavior.floating,
         ),
       );
       return;
     }
+
+    // ئەگەر لۆکەیشنی GPS هێشتا وەرنەگیرابوو، بە شێوەی خۆکار ڕاستەوخۆ وەریدەگرێت
+    if (_lat == null || _lng == null) {
+      final gotLocation = await _captureGps(silent: true);
+      if (!gotLocation || _lat == null || _lng == null) return;
+    }
+
+    if (!mounted) return;
 
     final priceCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
@@ -250,7 +317,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('نرخ و تێبینیی سەیدەلیە'),
+        title: const Text('قبوڵکردن و ناردنی لۆکەیشن'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -269,6 +336,20 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
                 border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(Icons.location_on_rounded,
+                    size: 16, color: Colors.green.shade600),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'لۆکەیشنی سەیدەلییەکەت ڕاستەوخۆ بۆ داواکار دەنێردرێت.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
         actions: [
@@ -279,6 +360,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green.shade700,
+              foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('قبوڵکردن و ناردن'),
@@ -289,25 +371,40 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
 
     if (confirmed != true) return;
 
-    await doc.reference.update({
-      'status': 'accepted',
-      'acceptedByUid': widget.user.uid,
-      'acceptedByPharmacy': _nameCtrl.text.trim(),
-      'pharmacyPhone': _phoneCtrl.text.trim(),
-      'pharmacyAddress': _addressCtrl.text.trim(),
-      'pharmacyPrice': priceCtrl.text.trim(),
-      'pharmacyNote': noteCtrl.text.trim(),
-      'pharmacyLat': _lat,
-      'pharmacyLng': _lng,
-      'acceptedAt': FieldValue.serverTimestamp(),
+    final mapsUrl =
+        'https://www.google.com/maps/dir/?api=1&destination=$_lat,$_lng';
+
+    final accepted = await FirebaseFirestore.instance.runTransaction<bool>((tx) async {
+      final fresh = await tx.get(doc.reference);
+      final currentStatus = (fresh.data() as Map<String, dynamic>?)?['status'];
+      if (currentStatus != 'pending') return false;
+
+      tx.update(doc.reference, {
+        'status': 'accepted',
+        'acceptedByUid': widget.user.uid,
+        'acceptedByPharmacy': _nameCtrl.text.trim(),
+        'pharmacyPhone': _phoneCtrl.text.trim(),
+        'pharmacyAddress': _addressCtrl.text.trim(),
+        'pharmacyPrice': priceCtrl.text.trim(),
+        'pharmacyNote': noteCtrl.text.trim(),
+        'pharmacyLat': _lat,
+        'pharmacyLng': _lng,
+        'pharmacyMapsUrl': mapsUrl,
+        'acceptedAt': FieldValue.serverTimestamp(),
+      });
+      return true;
     });
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'داواکارییەکە قبوڵ کرا و نرخ و لۆکەیشنی سەیدەلییەکەت نێردرا.',
+            accepted
+                ? 'داواکارییەکە قبوڵ کرا و لۆکەیشنی سەیدەلییەکەت ڕاستەوخۆ نێردرا.'
+                : 'ئەم داواکارییە پێشتر لەلایەن سەیدەلییەکی ترەوە قبوڵ کراوە.',
           ),
+          backgroundColor: accepted ? Colors.green.shade700 : Colors.orange,
+          behavior: SnackBarBehavior.floating,
         ),
       );
     }
@@ -329,8 +426,10 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
             icon: const Icon(Icons.logout_rounded),
             tooltip: 'چوونەدەرەوە',
             onPressed: () async {
-              await FirebaseMessaging.instance
-                  .unsubscribeFromTopic('pharmacies_akre');
+              try {
+                await FirebaseMessaging.instance
+                    .unsubscribeFromTopic('pharmacies_akre');
+              } catch (_) {}
               await FirebaseAuth.instance.signOut();
             },
           ),
@@ -383,7 +482,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _gettingLoc ? null : _captureGps,
+                      onPressed: _gettingLoc ? null : () => _captureGps(),
                       icon: const Icon(Icons.my_location_rounded),
                       label:
                           Text(_gettingLoc ? 'چاوەڕوان بە...' : 'وەرگرتنی GPS'),
@@ -392,7 +491,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: _saveProfile,
+                      onPressed: () => _saveProfile(),
                       child: const Text('پاشەکەوتکردن'),
                     ),
                   ),
@@ -460,6 +559,9 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.green.shade700,
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                               ),
                               onPressed: () => _acceptRequest(doc),
                               icon: const Icon(Icons.check_rounded),

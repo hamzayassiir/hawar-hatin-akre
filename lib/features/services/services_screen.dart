@@ -404,7 +404,7 @@ class ServicesScreen extends StatelessWidget {
     final app = context.watch<AppController>();
 
     return DefaultTabController(
-      length: 5,
+      length: 4,
       child: Column(
         children: [
           TabBar(
@@ -418,7 +418,6 @@ class ServicesScreen extends StatelessWidget {
               Tab(text: app.t('pharmacies')),
               Tab(text: app.t('emergency_nums')),
               Tab(text: app.t('missing_help')),
-              Tab(text: app.t('roadside')),
               Tab(text: app.t('first_aid')),
             ],
           ),
@@ -953,69 +952,7 @@ class ServicesScreen extends StatelessWidget {
                   ],
                 ),
 
-                // ٤. کرێن و ڕێگاوبان
-                StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('roadside_services')
-                      .orderBy('createdAt', descending: true)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    final docs = snapshot.data?.docs ?? [];
-                    if (docs.isEmpty) {
-                      return const Center(
-                        child: Text('هێشتا هیچ کرێنێک زیاد نەکراوە.'),
-                      );
-                    }
-                    return ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: docs.length,
-                      itemBuilder: (context, index) {
-                        final data = docs[index].data() as Map;
-                        final isAvailable = data['isAvailable'] == true;
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.all(14),
-                            leading: CircleAvatar(
-                              backgroundColor: isAvailable
-                                  ? Colors.orange.shade800
-                                  : Colors.grey.shade400,
-                              child: const Icon(
-                                Icons.car_repair_rounded,
-                                color: Colors.white,
-                              ),
-                            ),
-                            title: Text(
-                              '${data['name'] ?? ''}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${data['serviceType'] ?? ''} • ${data['area'] ?? ''}',
-                            ),
-                            trailing: IconButton.filled(
-                              style: IconButton.styleFrom(
-                                backgroundColor: isAvailable
-                                    ? AppTheme.primaryRed
-                                    : Colors.grey,
-                                foregroundColor: Colors.white,
-                              ),
-                              icon: const Icon(Icons.call_rounded),
-                              onPressed: () =>
-                                  _callPhone('${data['phone'] ?? ''}'),
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-
-                // ٥. فریاگوزاریی سەرەتایی
+                // ٤. فریاگوزاریی سەرەتایی
                 ListView(
                   padding: const EdgeInsets.all(16),
                   children: const [

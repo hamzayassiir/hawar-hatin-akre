@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:sensors_plus/sensors_plus.dart';
@@ -24,6 +25,10 @@ class SosScreen extends StatefulWidget {
 
 class _SosScreenState extends State<SosScreen>
     with SingleTickerProviderStateMixin {
+  // لێرەدا زانیاریی هەژماری Cloudinaryـەکەت دابنێ
+  static const String _cloudinaryCloudName = 'ciu1yqjj';
+  static const String _cloudinaryUploadPreset = 'akre_sos';
+
   late final AnimationController _pulseCtrl;
   double _holdProgress = 0.0;
   Timer? _holdTimer;
@@ -36,10 +41,9 @@ class _SosScreenState extends State<SosScreen>
   bool _nightBeaconActive = false;
   bool _beaconFlashRed = false;
   String _incidentType = 'تەندروستی';
-  String? _sosImageBase64;
-  Uint8List? _sosImageBytes;
+  XFile? _sosVideoFile;
 
-  bool get _isSosUnlocked => _sosImageBase64 != null;
+  bool get _isSosUnlocked => _sosVideoFile != null;
 
   static const _incidentTypes = [
     ('تەندروستی', Icons.medical_services_rounded),
@@ -79,7 +83,7 @@ class _SosScreenState extends State<SosScreen>
             HapticFeedback.heavyImpact();
             if (!mounted) return;
             if (!_isSosUnlocked) {
-              _requireLivePhotoFirst();
+              _requireLiveVideoFirst();
             } else {
               _triggerSos();
             }
@@ -106,47 +110,68 @@ class _SosScreenState extends State<SosScreen>
     super.dispose();
   }
 
-  Future<void> _captureSosPhoto() async {
+  Future<XFile?> _captureSosVideo() async {
     try {
-      final file = await ImagePicker().pickImage(
+      final file = await ImagePicker().pickVideo(
         source: ImageSource.camera, // تەنها کامێرای ڕاستەوخۆ (گەلەری قەدەغەیە)
-        imageQuality: 35,
-        maxWidth: 640,
+        maxDuration: const Duration(seconds: 8),
       );
-      if (file != null) {
-        final bytes = await file.readAsBytes();
-        if (mounted) {
-          setState(() {
-            _sosImageBytes = bytes;
-            _sosImageBase64 = base64Encode(bytes);
-          });
-        }
+      if (file != null && mounted) {
+        setState(() => _sosVideoFile = file);
       }
+      return file;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('تکایە ڕێگەپێدانی کامێرا بۆ ئەپەکە چالاک بکە.'),
+            content: Text('تکایە ڕێگەپێدانی کامێرا و مایکرۆفۆن چالاک بکە.'),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
+      return null;
     }
   }
 
-  void _requireLivePhotoFirst() {
+  void _requireLiveVideoFirst() {
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text('تکایە سەرەتا وێنەی ڕاستەوخۆی شوێنی ڕووداوەکە بگرە!'),
+          content: Text('تکایە سەرەتا ڤیدیۆیەکی کورتی شوێنی ڕووداوەکە تۆمار بکە!'),
           backgroundColor: Colors.orange,
           behavior: SnackBarBehavior.floating,
         ),
       );
-    _captureSosPhoto();
+    _captureSosVideo();
+  }
+
+  Future<String?> _uploadVideoToCloudinary(XFile videoFile) async {
+    final uri = Uri.parse(
+      'https://api.cloudinary.com/v1_1/$_cloudinaryCloudName/video/upload',
+    );
+    final bytes = await videoFile.readAsBytes();
+    final isMov = videoFile.name.toLowerCase().endsWith('.mov');
+    final fileName =
+        'sos_${DateTime.now().millisecondsSinceEpoch}.${isMov ? 'mov' : 'mp4'}';
+
+    final request = http.MultipartRequest('POST', uri)
+      ..fields['upload_preset'] = _cloudinaryUploadPreset
+      ..fields['folder'] = 'hawar_hatin_sos'
+      ..files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: fileName),
+      );
+
+    final streamed = await request.send().timeout(const Duration(seconds: 35));
+    final response = await http.Response.fromStream(streamed);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return data['secure_url'] as String?;
+    }
+    throw Exception('Cloudinary upload failed: ${response.statusCode}');
   }
 
   Future<void> _shareImSafe() async {
@@ -186,9 +211,8 @@ class _SosScreenState extends State<SosScreen>
   void _startHold() {
     if (_sending) return;
 
-    // ڕێگریکردن لە داگرتنی SOS تا وێنەی ڕاستەوخۆ نەگیرێت
     if (!_isSosUnlocked) {
-      _requireLivePhotoFirst();
+      _requireLiveVideoFirst();
       return;
     }
 
@@ -237,8 +261,8 @@ class _SosScreenState extends State<SosScreen>
   }
 
   Future<void> _triggerSos() async {
-    if (!_isSosUnlocked) {
-      _requireLivePhotoFirst();
+    if (!_isSosUnlocked || _sosVideoFile == null) {
+      _requireLiveVideoFirst();
       return;
     }
 
@@ -255,13 +279,17 @@ class _SosScreenState extends State<SosScreen>
         : 'شوێن دیاری نەکراوە';
 
     try {
+      final videoUrl = await _uploadVideoToCloudinary(_sosVideoFile!);
+
       final docRef =
           await FirebaseFirestore.instance.collection('sos_alerts').add({
         'userName': userName,
         'bloodType': bloodType,
         'icePhone': icePhone,
         'incidentType': _incidentType,
-        'imageBase64': _sosImageBase64,
+        'videoUrl': videoUrl,
+        'hasVideo': videoUrl != null,
+        'source': 'sos_button',
         'locationText': locText,
         'lat': pos?.latitude,
         'lng': pos?.longitude,
@@ -273,13 +301,13 @@ class _SosScreenState extends State<SosScreen>
       if (mounted) {
         setState(() {
           _activeSosId = docRef.id;
-          _sosImageBase64 = null;
-          _sosImageBytes = null;
+          _sosVideoFile = null;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content:
-                Text('داواکاریی SOS ($_incidentType) بە سەرکەوتوویی نێردرا.'),
+            content: Text(
+              'داواکاریی SOS ($_incidentType) لەگەڵ ڤیدیۆکە بە سەرکەوتوویی نێردرا.',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -305,7 +333,53 @@ class _SosScreenState extends State<SosScreen>
     }
   }
 
+  Future<void> _uploadSmsVideoForAdmin(
+    XFile videoFile,
+    String userName,
+    String bloodType,
+    String icePhone,
+    Position? pos,
+  ) async {
+    try {
+      final videoUrl = await _uploadVideoToCloudinary(videoFile);
+      final locText = pos != null
+          ? '${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}'
+          : 'شوێن دیاری نەکراوە';
+
+      await FirebaseFirestore.instance.collection('sos_alerts').add({
+        'userName': userName,
+        'bloodType': bloodType,
+        'icePhone': icePhone,
+        'incidentType': _incidentType,
+        'videoUrl': videoUrl,
+        'hasVideo': videoUrl != null,
+        'source': 'offline_sms',
+        'locationText': locText,
+        'lat': pos?.latitude,
+        'lng': pos?.longitude,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // ئەگەر بە تەواوی ئینتەرنێت نەبوو، تەنها نامەی SMS دەنێردرێت
+    }
+  }
+
   Future<void> _sendOfflineSmsAlert() async {
+    final videoFile = _sosVideoFile ?? await _captureSosVideo();
+    if (videoFile == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('پێویستە سەرەتا ڤیدیۆی ڕووداوەکە تۆمار بکەیت.'),
+            backgroundColor: Colors.orange,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final rawIce = prefs.getString('med_ice_phone')?.trim() ?? '';
     final targetPhone = rawIce.isEmpty ? '122' : rawIce;
@@ -313,6 +387,9 @@ class _SosScreenState extends State<SosScreen>
     final bloodType = prefs.getString('med_blood') ?? '-';
 
     final pos = await _getCurrentPositionSafe();
+
+    unawaited(_uploadSmsVideoForAdmin(videoFile, userName, bloodType, rawIce, pos));
+
     final locationPart = pos != null
         ? 'GPS: ${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}\n'
             'https://maps.google.com/?q=${pos.latitude.toStringAsFixed(6)},${pos.longitude.toStringAsFixed(6)}'
@@ -321,6 +398,7 @@ class _SosScreenState extends State<SosScreen>
     final bodyText =
         'فریاکەوتنی بەپەلە ($_incidentType - هاوار هاتن ئاکرێ)\n'
         'ناو: $userName | گرووپی خوێن: $bloodType\n'
+        'ڤیدیۆی ڕووداو تۆمار کراوە بۆ ئەدمین.\n'
         '$locationPart';
 
     final smsUri = Uri(
@@ -331,6 +409,10 @@ class _SosScreenState extends State<SosScreen>
 
     if (await canLaunchUrl(smsUri)) {
       await launchUrl(smsUri);
+    }
+
+    if (mounted) {
+      setState(() => _sosVideoFile = null);
     }
   }
 
@@ -491,7 +573,6 @@ class _SosScreenState extends State<SosScreen>
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
         child: Column(
           children: [
-            // هەڵبژاردنی جۆری ڕووداو بە شێوەی شیک
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -522,7 +603,6 @@ class _SosScreenState extends State<SosScreen>
             ),
             const SizedBox(height: 18),
 
-            // دوگمەی SOS (قفڵکراوە تا وێنەی ڕاستەوخۆ نەگیرێت)
             GestureDetector(
               onTapDown: (_) => _startHold(),
               onTapUp: (_) => _cancelHold(),
@@ -597,7 +677,7 @@ class _SosScreenState extends State<SosScreen>
                           Icon(
                             isUnlocked
                                 ? Icons.sos_rounded
-                                : Icons.lock_rounded,
+                                : Icons.videocam_off_rounded,
                             size: isUnlocked ? 48 : 40,
                             color: Colors.white,
                           ),
@@ -606,10 +686,10 @@ class _SosScreenState extends State<SosScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
                               _sending
-                                  ? '...'
+                                  ? 'دەنێردرێت...'
                                   : (isUnlocked
                                       ? app.t('sos_hold')
-                                      : 'قفڵکراوە\nسەرەتا وێنە بگرە'),
+                                      : 'قفڵکراوە\nسەرەتا ڤیدیۆ تۆمار بکە'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: Colors.white,
@@ -628,9 +708,8 @@ class _SosScreenState extends State<SosScreen>
 
             const SizedBox(height: 6),
 
-            // کارتی ناچاریی گرتنی وێنەی ڕاستەوخۆ + پیشاندانی وێنە گیراوەکە
             InkWell(
-              onTap: _captureSosPhoto,
+              onTap: _captureSosVideo,
               borderRadius: BorderRadius.circular(14),
               child: Container(
                 padding:
@@ -647,29 +726,18 @@ class _SosScreenState extends State<SosScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_sosImageBytes != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: Image.memory(
-                          _sosImageBytes!,
-                          width: 28,
-                          height: 28,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ] else ...[
-                      const Icon(
-                        Icons.camera_alt_rounded,
-                        color: Colors.orange,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                    ],
+                    Icon(
+                      isUnlocked
+                          ? Icons.check_circle_rounded
+                          : Icons.videocam_rounded,
+                      color: isUnlocked ? Colors.green : Colors.orange,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       isUnlocked
-                          ? 'وێنەی ڕووداو گیراوە (گۆڕین)'
-                          : 'گرتنی وێنەی ڕاستەوخۆی ڕووداو (ناچاری)',
+                          ? 'ڤیدیۆی ڕووداو تۆمار کرا ✓ (دووبارەکردنەوە)'
+                          : 'تۆمارکردنی ڤیدیۆی ڕاستەوخۆ (ناچاری)',
                       style: TextStyle(
                         color: isUnlocked ? Colors.green : Colors.orange,
                         fontWeight: FontWeight.bold,
@@ -684,7 +752,6 @@ class _SosScreenState extends State<SosScreen>
             _buildLiveSosStatus(),
             const SizedBox(height: 14),
 
-            // Bento Grid بۆ ٤ خزمەتگوزارییە خێراکان
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
@@ -712,7 +779,7 @@ class _SosScreenState extends State<SosScreen>
                 ),
                 _bentoTile(
                   title: 'SMS بێ ئینتەرنێت',
-                  subtitle: 'ناردنی GPS بە نامە',
+                  subtitle: 'ڤیدیۆ + ناردنی GPS',
                   icon: Icons.sms_rounded,
                   color: Colors.indigo.shade600,
                   onTap: _sendOfflineSmsAlert,

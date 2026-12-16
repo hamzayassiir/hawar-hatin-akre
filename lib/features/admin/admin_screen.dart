@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/akre_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/services/ai_config_service.dart';
@@ -535,6 +536,9 @@ class _AdminDashboardView extends StatelessWidget {
                     final doc = docs[index];
                     final data = doc.data() as Map;
                     final status = data['status'] ?? 'pending';
+                    final videoUrl = '${data['videoUrl'] ?? ''}'.trim();
+                    final source = '${data['source'] ?? 'sos_button'}';
+
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       child: Padding(
@@ -562,7 +566,49 @@ class _AdminDashboardView extends StatelessWidget {
                                 Chip(label: Text('$status')),
                               ],
                             ),
-                            Text('خوێن: ${data['bloodType'] ?? '-'} • GPS: ${data['locationText'] ?? ''}'),
+                            Text(
+                              'خوێن: ${data['bloodType'] ?? '-'} • GPS: ${data['locationText'] ?? ''}',
+                            ),
+                            if (videoUrl.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.red.shade700,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 11,
+                                      horizontal: 14,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: () async {
+                                    final uri = Uri.tryParse(videoUrl);
+                                    if (uri != null) {
+                                      await launchUrl(
+                                        uri,
+                                        mode: LaunchMode.externalApplication,
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.play_circle_fill_rounded,
+                                    size: 22,
+                                  ),
+                                  label: Text(
+                                    source == 'offline_sms'
+                                        ? 'بینینی ڤیدیۆی ڕووداو (نێردراوە بە SMS)'
+                                        : 'بینینی ڤیدیۆی ڕاستەوخۆی ڕووداو (SOS)',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 10),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
@@ -932,7 +978,10 @@ class _AdminDashboardView extends StatelessWidget {
                       child: ListTile(
                         leading: const CircleAvatar(
                           backgroundColor: AppTheme.secondaryBlue,
-                          child: Icon(Icons.local_hospital_rounded, color: Colors.white),
+                          child: Icon(
+                            Icons.local_hospital_rounded,
+                            color: Colors.white,
+                          ),
                         ),
                         title: Text(
                           '${data['name'] ?? ''}',
@@ -993,7 +1042,10 @@ class _AdminDashboardView extends StatelessWidget {
                                   doc.reference.update({'isAvailable': v}),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                              ),
                               onPressed: () => doc.reference.delete(),
                             ),
                           ],
@@ -1017,7 +1069,9 @@ class _AdminDashboardView extends StatelessWidget {
                 }
                 final docs = snapshot.data?.docs ?? [];
                 if (docs.isEmpty) {
-                  return const Center(child: Text('هیچ بەڵگەنامەیەک تۆمار نەکراوە.'));
+                  return const Center(
+                    child: Text('هیچ بەڵگەنامەیەک تۆمار نەکراوە.'),
+                  );
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),

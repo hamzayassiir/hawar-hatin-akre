@@ -30,7 +30,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-Future<void> setDark(bool value) async {
+  Future<void> setDark(bool value) async {
     _isDark = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('app_dark', value);
@@ -44,7 +44,8 @@ Future<void> setDark(bool value) async {
     notifyListeners();
   }
 
-  String t(String key) => _dict[_language]?[key] ?? _dict[AppLanguage.sorani]?[key] ?? key;
+  String t(String key) =>
+      _dict[_language]?[key] ?? _dict[AppLanguage.sorani]?[key] ?? key;
 
   static const Map<AppLanguage, Map<String, String>> _dict = {
     AppLanguage.sorani: {
@@ -67,11 +68,12 @@ Future<void> setDark(bool value) async {
       'pharmacies': 'دەرمانخانەکان',
       'emergency_nums': 'ژمارە بەپەلەکان',
       'missing_help': 'ونبووان و هاوکاری',
-      'roadside': 'کرێن و ڕێگاوبان',
       'first_aid': 'فریاگوزاری',
       'send_suggestion': 'ناردنی پێشنیار یان ژمارەی خزمەتگوزاری',
       'check_update': 'پشکنینی ئەپدەیتی نوێ',
       'about_app': 'دەربارەی ئەپ و مەرجەکانی بەکارهێنان',
+      'developed_by': 'دروستکراوە لەلایەن',
+      'developer_name': 'Hamza Yasir Mohammed',
     },
     AppLanguage.badini: {
       'app_title': 'هاوار هاتن - ئاکرێ',
@@ -93,11 +95,12 @@ Future<void> setDark(bool value) async {
       'pharmacies': 'دەرمانخانە',
       'emergency_nums': 'ژمارێن بلەز',
       'missing_help': 'بەرزەبوویی و هاریکاری',
-      'roadside': 'کرێن و ڕێکوبان',
       'first_aid': 'فریاگوزاری',
       'send_suggestion': 'هنارتنا پێشنیار یان ژمارا خزمەتگوزاریێ',
       'check_update': 'پشکنینا ئەپدەیتا نوی',
       'about_app': 'دەربارەی ئەپی و مەرجێن بکارئینانێ',
+      'developed_by': 'هاتییە دروستکرن ژ لایێ',
+      'developer_name': 'Hamza Yasir Mohammed',
     },
     AppLanguage.arabic: {
       'app_title': 'هاوار هاتن - عقرة',
@@ -119,11 +122,12 @@ Future<void> setDark(bool value) async {
       'pharmacies': 'الصيدليات',
       'emergency_nums': 'أرقام الطوارئ',
       'missing_help': 'المفقودون والمساعدة',
-      'roadside': 'الكرين والطرق',
       'first_aid': 'إسعافات أولية',
       'send_suggestion': 'إرسال اقتراح أو رقم خدمة',
       'check_update': 'التحقق من التحديثات',
       'about_app': 'حول التطبيق وشروط الاستخدام',
+      'developed_by': 'تم التطوير بواسطة',
+      'developer_name': 'Hamza Yasir Mohammed',
     },
     AppLanguage.english: {
       'app_title': 'Hawar Hatin - Akre',
@@ -145,11 +149,12 @@ Future<void> setDark(bool value) async {
       'pharmacies': 'Pharmacies',
       'emergency_nums': 'Emergency Numbers',
       'missing_help': 'Missing & Urgent Help',
-      'roadside': 'Roadside & Tow',
       'first_aid': 'First Aid',
       'send_suggestion': 'Send Suggestion or Service Number',
       'check_update': 'Check for Updates',
       'about_app': 'About App & Terms',
+      'developed_by': 'Developed by',
+      'developer_name': 'Hamza Yasir Mohammed',
     },
   };
 }

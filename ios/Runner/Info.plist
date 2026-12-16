@@ -2,13 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-<key>NSLocationWhenInUseUsageDescription</key>
-    <string>بەرنامەی هاوارهاتن ئاکرێ پێویستی بە شوێنەکەتە بۆ ناردنی تیمی فریاکەوتن لە کاتی SOS.</string>
-    <key>LSApplicationQueriesSchemes</key>
-    <array>
-        <string>tel</string>
-        <string>sms</string>
-    </array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -31,8 +24,22 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>sms</string>
+		<string>https</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>ئەپی هاوار هاتن پێویستی بە کامێرا هەیە بۆ تۆمارکردنی ڤیدیۆ و وێنەی شوێنی ڕووداو لە کاتی فریاکەوتن و پشکنینی دەرمان.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>ئەپی هاوار هاتن پێویستی بە شوێنی GPS هەیە بۆ ناردنی شوێنەکەت لە کاتی فریاکەوتن و پیشاندانی ڕێگا لەسەر نەخشە.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>ئەپی هاوار هاتن پێویستی بە مایکرۆفۆن هەیە بۆ تۆمارکردنی دەنگ لەگەڵ ڤیدیۆی فریاکەوتنی SOS.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ئەپی هاوار هاتن پێویستی بە گەلەری هەیە بۆ هەڵبژاردنی وێنەی ڕەچەتە و تەحلیلەکان.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
