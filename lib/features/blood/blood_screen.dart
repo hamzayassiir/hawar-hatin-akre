@@ -2,10 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/akre_constants.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/services/request_status_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/request_status_badge.dart';
 
 class BloodScreen extends StatefulWidget {
   const BloodScreen({super.key});
@@ -15,6 +18,7 @@ class BloodScreen extends StatefulWidget {
 }
 
 class _BloodScreenState extends State<BloodScreen> {
+  int _activeTab = 0; // 0 = Requests, 1 = Donors
   String _selectedBloodFilter = 'ALL';
   String _selectedAreaFilter = 'ALL';
   String _searchQuery = '';
@@ -28,15 +32,151 @@ class _BloodScreenState extends State<BloodScreen> {
   bool _isDonorResting(Map<String, dynamic> data) {
     final ts = data['lastDonatedAt'];
     if (ts is! Timestamp) return false;
-    final daysPassed = DateTime.now().difference(ts.toDate()).inDays;
-    return daysPassed < 90;
+    return DateTime.now().difference(ts.toDate()).inDays < 90;
   }
 
   int _daysRemaining(Map<String, dynamic> data) {
     final ts = data['lastDonatedAt'];
     if (ts is! Timestamp) return 0;
-    final daysPassed = DateTime.now().difference(ts.toDate()).inDays;
-    return (90 - daysPassed).clamp(0, 90);
+    return (90 - DateTime.now().difference(ts.toDate()).inDays).clamp(0, 90);
+  }
+
+  Widget _bloodGroupPickerGrid({
+    required String selected,
+    required ValueChanged<String> onSelect,
+  }) {
+    return GridView.count(
+      crossAxisCount: 4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 8,
+      mainAxisSpacing: 8,
+      childAspectRatio: 1.55,
+      children: AkreConstants.bloodGroups.map((bg) {
+        final isSelected = selected == bg;
+        return GestureDetector(
+          onTap: () => onSelect(bg),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: isSelected
+                  ? const LinearGradient(
+                      colors: [AppTheme.primaryRed, AppTheme.darkRed],
+                    )
+                  : null,
+              color: isSelected ? null : AppTheme.bgDark,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isSelected ? AppTheme.primaryRed : AppTheme.cardBorder,
+                width: isSelected ? 1.5 : 1,
+              ),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.primaryRed.withValues(alpha: 0.35),
+                        blurRadius: 10,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              bg,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: isSelected ? Colors.white : Colors.white70,
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Future<void> _openAcceptBloodDialog(String docId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final nameCtrl = TextEditingController(
+      text: prefs.getString('med_name') ?? '',
+    );
+    final phoneCtrl = TextEditingController(
+      text: prefs.getString('med_ice_phone') ?? '',
+    );
+
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text(
+          'قبووڵکردنی داواکاریی خوێن',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'ناوی خوێنبەخش',
+                prefixIcon: Icon(Icons.person_rounded),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'ژمارەی مۆبایل',
+                prefixIcon: Icon(Icons.phone_rounded),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('پاشگەزبوونەوە'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentGreen,
+            ),
+            onPressed: () async {
+              final name = nameCtrl.text.trim();
+              final phone = phoneCtrl.text.trim();
+              if (name.isEmpty || phone.isEmpty) return;
+
+              final ok = await RequestStatusService.acceptRequest(
+                collection: 'blood_requests',
+                docId: docId,
+                acceptedByName: name,
+                acceptedByPhone: phone,
+              );
+
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  backgroundColor:
+                      ok ? AppTheme.accentGreen : AppTheme.primaryRed,
+                  content: Text(
+                    ok
+                        ? 'داواکارییەکە بە ناوی تۆ وەرگیرا و قفڵ کرا ✓'
+                        : 'ئەم داواکارییە پێشتر لەلایەن کەسێکی ترەوە وەرگیراوە!',
+                  ),
+                ),
+              );
+            },
+            child: const Text('قبووڵکردن'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openAddRequestSheet(AppController app) {
@@ -50,14 +190,14 @@ class _BloodScreenState extends State<BloodScreen> {
       isScrollControlled: true,
       backgroundColor: AppTheme.surfaceDark,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          top: 14,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
         child: StatefulBuilder(
           builder: (ctx, setModalState) => SingleChildScrollView(
@@ -65,33 +205,62 @@ class _BloodScreenState extends State<BloodScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryRed.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.water_drop_rounded,
+                        color: AppTheme.primaryRed,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        app.t('add_blood_req_title'),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 Text(
-                  app.t('add_blood_req_title'),
+                  app.t('needed_blood_group'),
                   style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                    color: Colors.white60,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedBlood,
-                  decoration: InputDecoration(
-                    labelText: app.t('needed_blood_group'),
-                  ),
-                  items: AkreConstants.bloodGroups
-                      .map((g) => DropdownMenuItem(
-                            value: g,
-                            child: Text(g, textDirection: TextDirection.ltr),
-                          ))
-                      .toList(),
-                  onChanged: (v) =>
-                      setModalState(() => selectedBlood = v ?? 'O+'),
+                const SizedBox(height: 8),
+                _bloodGroupPickerGrid(
+                  selected: selectedBlood,
+                  onSelect: (bg) => setModalState(() => selectedBlood = bg),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   initialValue: selectedArea,
                   decoration: InputDecoration(
                     labelText: app.t('akre_area_label'),
+                    prefixIcon: const Icon(Icons.location_on_rounded),
                   ),
                   items: AkreConstants.akreAreas
                       .map((a) => DropdownMenuItem(value: a, child: Text(a)))
@@ -105,6 +274,7 @@ class _BloodScreenState extends State<BloodScreen> {
                   controller: hospitalCtrl,
                   decoration: InputDecoration(
                     labelText: app.t('hospital_name_label'),
+                    prefixIcon: const Icon(Icons.local_hospital_rounded),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -113,16 +283,17 @@ class _BloodScreenState extends State<BloodScreen> {
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(
                     labelText: app.t('phone_label'),
+                    prefixIcon: const Icon(Icons.phone_rounded),
                   ),
                 ),
-                const SizedBox(height: 14),
-                ElevatedButton(
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
                   onPressed: () async {
                     if (hospitalCtrl.text.trim().isEmpty ||
                         phoneCtrl.text.trim().isEmpty) {
                       return;
                     }
-                    await FirebaseFirestore.instance
+                    final docRef = await FirebaseFirestore.instance
                         .collection('blood_requests')
                         .add({
                       'blood': selectedBlood,
@@ -132,9 +303,14 @@ class _BloodScreenState extends State<BloodScreen> {
                       'status': 'active',
                       'createdAt': FieldValue.serverTimestamp(),
                     });
+                    await RequestStatusService.saveMyRequest(
+                      'blood_requests',
+                      docRef.id,
+                    );
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
-                  child: Text(app.t('publish_btn')),
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: Text(app.t('publish_btn')),
                 ),
               ],
             ),
@@ -155,14 +331,14 @@ class _BloodScreenState extends State<BloodScreen> {
       isScrollControlled: true,
       backgroundColor: AppTheme.surfaceDark,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          top: 14,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
         child: StatefulBuilder(
           builder: (ctx, setModalState) => SingleChildScrollView(
@@ -170,40 +346,70 @@ class _BloodScreenState extends State<BloodScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  app.t('register_donor_title'),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentBlue.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.volunteer_activism_rounded,
+                        color: AppTheme.accentBlue,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        app.t('register_donor_title'),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 TextField(
                   controller: nameCtrl,
                   decoration: InputDecoration(
                     labelText: app.t('full_name_label'),
+                    prefixIcon: const Icon(Icons.person_rounded),
                   ),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedBlood,
-                  decoration: InputDecoration(
-                    labelText: app.t('blood_group_label'),
+                const SizedBox(height: 14),
+                Text(
+                  app.t('blood_group_label'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Colors.white60,
+                    fontWeight: FontWeight.w600,
                   ),
-                  items: AkreConstants.bloodGroups
-                      .map((g) => DropdownMenuItem(
-                            value: g,
-                            child: Text(g, textDirection: TextDirection.ltr),
-                          ))
-                      .toList(),
-                  onChanged: (v) =>
-                      setModalState(() => selectedBlood = v ?? 'O+'),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                _bloodGroupPickerGrid(
+                  selected: selectedBlood,
+                  onSelect: (bg) => setModalState(() => selectedBlood = bg),
+                ),
+                const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   initialValue: selectedArea,
                   decoration: InputDecoration(
                     labelText: app.t('akre_area_label'),
+                    prefixIcon: const Icon(Icons.location_on_rounded),
                   ),
                   items: AkreConstants.akreAreas
                       .map((a) => DropdownMenuItem(value: a, child: Text(a)))
@@ -218,10 +424,14 @@ class _BloodScreenState extends State<BloodScreen> {
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(
                     labelText: app.t('phone_label'),
+                    prefixIcon: const Icon(Icons.phone_rounded),
                   ),
                 ),
-                const SizedBox(height: 14),
-                ElevatedButton(
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentBlue,
+                  ),
                   onPressed: () async {
                     if (nameCtrl.text.trim().isEmpty ||
                         phoneCtrl.text.trim().isEmpty) {
@@ -237,7 +447,8 @@ class _BloodScreenState extends State<BloodScreen> {
                     });
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
-                  child: Text(app.t('register_btn')),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: Text(app.t('register_btn')),
                 ),
               ],
             ),
@@ -267,9 +478,69 @@ class _BloodScreenState extends State<BloodScreen> {
     }).toList();
   }
 
+  Widget _segmentedTabs(AppController app) {
+    Widget tabBtn(int idx, String label, IconData icon) {
+      final selected = _activeTab == idx;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _activeTab = idx),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+              color: selected
+                  ? (idx == 0 ? AppTheme.primaryRed : AppTheme.accentBlue)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 17,
+                  color: selected ? Colors.white : Colors.white54,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: selected ? Colors.white : Colors.white60,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceDark,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.cardBorder),
+      ),
+      child: Row(
+        children: [
+          tabBtn(0, app.t('blood_requests_tab'), Icons.bloodtype_rounded),
+          tabBtn(1, app.t('donors_bank_tab'), Icons.volunteer_activism_rounded),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFilterHeader(AppController app) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(
         children: [
           TextField(
@@ -280,69 +551,249 @@ class _BloodScreenState extends State<BloodScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            initialValue: _selectedAreaFilter,
-            decoration: InputDecoration(
-              labelText: app.t('akre_area_label'),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            ),
-            items: [
-              DropdownMenuItem(value: 'ALL', child: Text(app.t('all_areas'))),
-              ...AkreConstants.akreAreas.map(
-                (a) => DropdownMenuItem(value: a, child: Text(a)),
-              ),
-            ],
-            onChanged: (v) => setState(() => _selectedAreaFilter = v ?? 'ALL'),
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
               children: [
-                ChoiceChip(
-                  backgroundColor: AppTheme.surfaceDark,
-                  side: BorderSide(
-                    color: _selectedBloodFilter == 'ALL'
-                        ? AppTheme.primaryRed
-                        : AppTheme.cardBorder,
-                  ),
-                  label: Text(app.t('all_blood_types')),
-                  selected: _selectedBloodFilter == 'ALL',
-                  selectedColor: AppTheme.primaryRed,
-                  labelStyle: TextStyle(
-                    color: _selectedBloodFilter == 'ALL'
-                        ? Colors.white
-                        : Colors.white70,
-                  ),
-                  onSelected: (_) =>
-                      setState(() => _selectedBloodFilter = 'ALL'),
-                ),
+                _filterPill(app.t('all_blood_types'), 'ALL'),
                 ...AkreConstants.bloodGroups.map(
-                  (bg) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: ChoiceChip(
-                      backgroundColor: AppTheme.surfaceDark,
-                      side: BorderSide(
-                        color: _selectedBloodFilter == bg
-                            ? AppTheme.primaryRed
-                            : AppTheme.cardBorder,
-                      ),
-                      label: Text(bg, textDirection: TextDirection.ltr),
-                      selected: _selectedBloodFilter == bg,
-                      selectedColor: AppTheme.primaryRed,
-                      labelStyle: TextStyle(
-                        color: _selectedBloodFilter == bg
-                            ? Colors.white
-                            : Colors.white70,
-                      ),
-                      onSelected: (_) =>
-                          setState(() => _selectedBloodFilter = bg),
-                    ),
-                  ),
+                  (bg) => _filterPill(bg, bg, ltr: true),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterPill(String label, String value, {bool ltr = false}) {
+    final selected = _selectedBloodFilter == value;
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedBloodFilter = value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppTheme.primaryRed : AppTheme.surfaceDark,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? AppTheme.primaryRed : AppTheme.cardBorder,
+            ),
+          ),
+          child: Text(
+            label,
+            textDirection: ltr ? TextDirection.ltr : null,
+            style: TextStyle(
+              color: selected ? Colors.white : Colors.white70,
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _modernRequestCard(QueryDocumentSnapshot doc, AppController app) {
+    final data = doc.data() as Map<String, dynamic>;
+    final blood = '${data['blood'] ?? ''}';
+    final hospital = '${data['hospital'] ?? ''}';
+    final area = '${data['area'] ?? ''}';
+    final phone = '${data['phone'] ?? ''}';
+    final status = '${data['status'] ?? 'active'}';
+    final acceptedByName = data['acceptedByName'] as String?;
+    final isLocked = status == 'accepted' || status == 'completed';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            (status == 'completed'
+                    ? AppTheme.accentGreen
+                    : status == 'accepted'
+                        ? AppTheme.accentBlue
+                        : AppTheme.primaryRed)
+                .withValues(alpha: 0.1),
+            AppTheme.surfaceDark,
+          ],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: (status == 'completed'
+                  ? AppTheme.accentGreen
+                  : status == 'accepted'
+                      ? AppTheme.accentBlue
+                      : AppTheme.primaryRed)
+              .withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: RequestStatusBadge(
+                  status: status,
+                  acceptedByName: acceptedByName,
+                ),
+              ),
+              if (status == 'accepted')
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.accentGreen,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => RequestStatusService.markCompleted(
+                    collection: 'blood_requests',
+                    docId: doc.id,
+                  ),
+                  icon: const Icon(Icons.check_circle_rounded, size: 16),
+                  label: const Text(
+                    'تەواوبوو',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          RequestProgressSteps(status: status),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppTheme.primaryRed, AppTheme.darkRed],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppTheme.primaryRed.withValues(alpha: 0.35),
+                      blurRadius: 12,
+                    ),
+                  ],
+                ),
+                child: Text(
+                  blood,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 17,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hospital,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_rounded,
+                          size: 13,
+                          color: Colors.white54,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            '$area • $phone',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.white60,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isLocked
+                        ? Colors.blueGrey.shade800
+                        : AppTheme.accentGreen,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  onPressed:
+                      isLocked ? null : () => _openAcceptBloodDialog(doc.id),
+                  icon: Icon(
+                    isLocked
+                        ? Icons.lock_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: 17,
+                  ),
+                  label: Text(
+                    status == 'completed'
+                        ? 'تەواوبوو ✓'
+                        : isLocked
+                            ? 'وەرگیراوە'
+                            : 'قبووڵکردنی داواکاری',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor: AppTheme.accentBlue.withValues(alpha: 0.2),
+                  foregroundColor: AppTheme.accentBlue,
+                ),
+                icon: const Icon(Icons.call_rounded, size: 19),
+                onPressed: () => _callPhone(phone),
+              ),
+              const SizedBox(width: 4),
+              IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor: AppTheme.cardBorder,
+                  foregroundColor: Colors.white70,
+                ),
+                icon: const Icon(Icons.share_rounded, size: 18),
+                onPressed: () {
+                  SharePlus.instance.share(
+                    ShareParams(
+                      text:
+                          '🩸 ${app.t('urgent_blood_banner')} (${app.t('app_title')})\n'
+                          '$blood | $hospital\n$area | $phone',
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -353,119 +804,190 @@ class _BloodScreenState extends State<BloodScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
 
-    return DefaultTabController(
-      length: 2,
+    return Material(
+      color: AppTheme.bgDark,
       child: Column(
         children: [
-          TabBar(
-            dividerColor: Colors.transparent,
-            labelColor: AppTheme.primaryRed,
-            unselectedLabelColor: Colors.white60,
-            indicatorColor: AppTheme.primaryRed,
-            labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-            tabs: [
-              Tab(text: app.t('blood_requests_tab')),
-              Tab(text: app.t('donors_bank_tab')),
-            ],
+          _segmentedTabs(app),
+          _buildFilterHeader(app),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _activeTab == 0
+                      ? AppTheme.primaryRed
+                      : AppTheme.accentBlue,
+                ),
+                onPressed: () => _activeTab == 0
+                    ? _openAddRequestSheet(app)
+                    : _openRegisterDonorSheet(app),
+                icon: Icon(
+                  _activeTab == 0
+                      ? Icons.add_circle_rounded
+                      : Icons.person_add_rounded,
+                  size: 19,
+                ),
+                label: Text(
+                  _activeTab == 0
+                      ? app.t('new_blood_req_btn')
+                      : app.t('register_donor_btn'),
+                ),
+              ),
+            ),
           ),
           Expanded(
-            child: TabBarView(
-              children: [
-                // ١. داواکارییەکانی خوێن
-                Column(
-                  children: [
-                    _buildFilterHeader(app),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () => _openAddRequestSheet(app),
-                          icon: const Icon(Icons.add_rounded),
-                          label: Text(app.t('new_blood_req_btn')),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: StreamBuilder<QuerySnapshot>(
-                        stream: FirebaseFirestore.instance
-                            .collection('blood_requests')
-                            .orderBy('createdAt', descending: true)
-                            .snapshots(),
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-                          final docs = _filterDocs(snapshot.data?.docs ?? []);
-                          if (docs.isEmpty) {
-                            return Center(child: Text(app.t('no_blood_reqs')));
-                          }
-                          return ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: docs.length,
-                            itemBuilder: (context, index) {
-                              final data =
-                                  docs[index].data() as Map<String, dynamic>;
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 10),
-                                child: ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 8,
+            child: _activeTab == 0
+                ? StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('blood_requests')
+                        .orderBy('createdAt', descending: true)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final docs = _filterDocs(snapshot.data?.docs ?? []);
+                      if (docs.isEmpty) {
+                        return Center(child: Text(app.t('no_blood_reqs')));
+                      }
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                        itemCount: docs.length,
+                        itemBuilder: (_, i) => _modernRequestCard(docs[i], app),
+                      );
+                    },
+                  )
+                : StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('donors')
+                        .orderBy('createdAt', descending: true)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final docs = _filterDocs(snapshot.data?.docs ?? []);
+                      if (docs.isEmpty) {
+                        return Center(child: Text(app.t('no_donors_found')));
+                      }
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                        itemCount: docs.length,
+                        itemBuilder: (_, i) {
+                          final doc = docs[i];
+                          final data = doc.data() as Map<String, dynamic>;
+                          final resting = _isDonorResting(data);
+                          final count =
+                              (data['donationCount'] as num?)?.toInt() ?? 0;
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceDark,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: AppTheme.cardBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: resting
+                                        ? Colors.blueGrey
+                                        : AppTheme.accentBlue,
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
-                                  leading: Container(
-                                    width: 46,
-                                    height: 46,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.primaryRed,
-                                      borderRadius: BorderRadius.circular(14),
+                                  child: Text(
+                                    '${data['blood'] ?? ''}',
+                                    textDirection: TextDirection.ltr,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 16,
                                     ),
-                                    child: Text(
-                                      '${data['blood'] ?? ''}',
-                                      textDirection: TextDirection.ltr,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${data['name'] ?? ''}',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14.5,
+                                              ),
+                                            ),
+                                          ),
+                                          if (count > 0)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 7,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: Colors.amber
+                                                    .withValues(alpha: 0.16),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                '🏅 $count',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.amber,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
-                                    ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        resting
+                                            ? '${app.t('donor_resting')} (${_daysRemaining(data)} ${app.t('days_left')})'
+                                            : '${data['area'] ?? ''} • ${data['phone'] ?? ''}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.white60,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  title: Text(
-                                    '${data['hospital'] ?? ''}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '${data['area'] ?? ''} • ${data['phone'] ?? ''}',
-                                    style: const TextStyle(
-                                      color: Colors.white60,
-                                    ),
-                                  ),
-                                  trailing: Row(
+                                ),
+                                if (resting)
+                                  const Icon(
+                                    Icons.bedtime_rounded,
+                                    color: Colors.grey,
+                                  )
+                                else
+                                  Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
+                                        tooltip: app.t('mark_donated_tip'),
                                         icon: const Icon(
-                                          Icons.share_rounded,
-                                          color: AppTheme.accentBlue,
+                                          Icons.workspace_premium_rounded,
+                                          color: Colors.amber,
                                         ),
-                                        onPressed: () {
-                                          SharePlus.instance.share(
-                                            ShareParams(
-                                              text:
-                                                  '🩸 ${app.t('urgent_blood_banner')} (${app.t('app_title')})\n'
-                                                  '${data['blood'] ?? ''} | ${data['hospital'] ?? ''}\n'
-                                                  '${data['area'] ?? ''} | ${data['phone'] ?? ''}',
-                                            ),
-                                          );
+                                        onPressed: () async {
+                                          await doc.reference.update({
+                                            'lastDonatedAt':
+                                                FieldValue.serverTimestamp(),
+                                            'donationCount':
+                                                FieldValue.increment(1),
+                                          });
                                         },
                                       ),
                                       IconButton.filled(
@@ -479,183 +1001,13 @@ class _BloodScreenState extends State<BloodScreen> {
                                       ),
                                     ],
                                   ),
-                                ),
-                              );
-                            },
+                              ],
+                            ),
                           );
                         },
-                      ),
-                    ),
-                  ],
-                ),
-
-                // ٢. بانکی بەخشەران
-                Column(
-                  children: [
-                    _buildFilterHeader(app),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.accentBlue,
-                          ),
-                          onPressed: () => _openRegisterDonorSheet(app),
-                          icon: const Icon(Icons.person_add_rounded),
-                          label: Text(app.t('register_donor_btn')),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: StreamBuilder<QuerySnapshot>(
-                        stream: FirebaseFirestore.instance
-                            .collection('donors')
-                            .orderBy('createdAt', descending: true)
-                            .snapshots(),
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-                          final docs = _filterDocs(snapshot.data?.docs ?? []);
-                          if (docs.isEmpty) {
-                            return Center(
-                              child: Text(app.t('no_donors_found')),
-                            );
-                          }
-                          return ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: docs.length,
-                            itemBuilder: (context, index) {
-                              final doc = docs[index];
-                              final data = doc.data() as Map<String, dynamic>;
-                              final resting = _isDonorResting(data);
-                              final count =
-                                  (data['donationCount'] as num?)?.toInt() ?? 0;
-
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 10),
-                                child: ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 8,
-                                  ),
-                                  leading: Container(
-                                    width: 46,
-                                    height: 46,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: resting
-                                          ? Colors.blueGrey
-                                          : AppTheme.accentBlue,
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Text(
-                                      '${data['blood'] ?? ''}',
-                                      textDirection: TextDirection.ltr,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ),
-                                  title: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${data['name'] ?? ''}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                      if (count > 0)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.amber
-                                                .withValues(alpha: 0.18),
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            '🏅 $count ${app.t('times_donated')}',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.amber,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  subtitle: Text(
-                                    resting
-                                        ? '${app.t('donor_resting')} (${_daysRemaining(data)} ${app.t('days_left')})'
-                                        : '${data['area'] ?? ''} • ${data['phone'] ?? ''}',
-                                    style: const TextStyle(
-                                      color: Colors.white60,
-                                    ),
-                                  ),
-                                  trailing: resting
-                                      ? const Icon(
-                                          Icons.bedtime_rounded,
-                                          color: Colors.grey,
-                                        )
-                                      : Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            IconButton(
-                                              tooltip:
-                                                  app.t('mark_donated_tip'),
-                                              icon: const Icon(
-                                                Icons.workspace_premium_rounded,
-                                                color: Colors.amber,
-                                              ),
-                                              onPressed: () async {
-                                                await doc.reference.update({
-                                                  'lastDonatedAt': FieldValue
-                                                      .serverTimestamp(),
-                                                  'donationCount':
-                                                      FieldValue.increment(1),
-                                                });
-                                              },
-                                            ),
-                                            IconButton.filled(
-                                              style: IconButton.styleFrom(
-                                                backgroundColor:
-                                                    AppTheme.accentGreen,
-                                                foregroundColor: Colors.white,
-                                              ),
-                                              icon:
-                                                  const Icon(Icons.call_rounded),
-                                              onPressed: () => _callPhone(
-                                                '${data['phone'] ?? ''}',
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                ),
-                              );
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

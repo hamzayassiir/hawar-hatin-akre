@@ -61,43 +61,46 @@ class ServicesScreen extends StatelessWidget {
       required Color glow,
       required Widget page,
     }) {
-      return InkWell(
+      return Material(
+        color: AppTheme.bgDark.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(14),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => page),
-        ),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppTheme.bgDark.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.cardBorder),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => page),
           ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: glow.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.cardBorder),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: glow.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: glow, size: 18),
                 ),
-                child: Icon(icon, color: glow, size: 18),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -204,54 +207,57 @@ class ServicesScreen extends StatelessWidget {
     required Color color,
     required Widget page,
   }) {
-    return InkWell(
+    return Material(
+      color: AppTheme.surfaceDark,
       borderRadius: BorderRadius.circular(20),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => page),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceDark,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.cardBorder),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => page),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(13),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: color, size: 22),
               ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(height: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13.5,
-                    color: Colors.white,
+              const SizedBox(height: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Colors.white60),
-                ),
-              ],
-            ),
-          ],
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: Colors.white60),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -411,596 +417,603 @@ class ServicesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
 
-    return DefaultTabController(
-      length: 4,
-      child: Column(
-        children: [
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            dividerColor: Colors.transparent,
-            labelColor: AppTheme.primaryRed,
-            unselectedLabelColor: Colors.white60,
-            indicatorColor: AppTheme.primaryRed,
-            labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-            tabs: [
-              Tab(text: app.t('pharmacies')),
-              Tab(text: app.t('emergency_nums')),
-              Tab(text: app.t('missing_help')),
-              Tab(text: app.t('first_aid')),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                // ١. پەڕەی سەرەکیی خزمەتگوزارییەکان
-                ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(22),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const MedicineRequestScreen(),
-                        ),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF059669), Color(0xFF0D9488)],
-                          ),
+    return Material(
+      color: AppTheme.bgDark,
+      child: DefaultTabController(
+        length: 4,
+        child: Column(
+          children: [
+            TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              dividerColor: Colors.transparent,
+              labelColor: AppTheme.primaryRed,
+              unselectedLabelColor: Colors.white60,
+              indicatorColor: AppTheme.primaryRed,
+              labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+              tabs: [
+                Tab(text: app.t('pharmacies')),
+                Tab(text: app.t('emergency_nums')),
+                Tab(text: app.t('missing_help')),
+                Tab(text: app.t('first_aid')),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  // ١. پەڕەی سەرەکیی خزمەتگوزارییەکان
+                  ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                    children: [
+                      Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(22),
+                        child: InkWell(
                           borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: Row(
-                          children: [
-                            const CircleAvatar(
-                              radius: 24,
-                              backgroundColor: Colors.white24,
-                              child: Icon(
-                                Icons.medication_rounded,
-                                color: Colors.white,
-                                size: 26,
-                              ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const MedicineRequestScreen(),
                             ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    app.t('order_med_title'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    app.t('order_med_sub'),
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    _aiHubCard(context, app),
-
-                    _sectionHeader(
-                      app.t('health_services_sec'),
-                      Icons.local_hospital_rounded,
-                    ),
-                    GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 1.38,
-                      children: [
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('home_nurse'),
-                          subtitle: app.t('home_nurse_sub'),
-                          icon: Icons.medical_information_rounded,
-                          color: AppTheme.accentGreen,
-                          page: const HomeNurseScreen(),
-                        ),
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('doctors_labs'),
-                          subtitle: app.t('doctors_labs_sub'),
-                          icon: Icons.local_hospital_rounded,
-                          color: AppTheme.accentBlue,
-                          page: const DoctorsDirectoryScreen(),
-                        ),
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('oxygen_bank'),
-                          subtitle: app.t('oxygen_bank_sub'),
-                          icon: Icons.air_rounded,
-                          color: Colors.indigoAccent,
-                          page: const OxygenBankScreen(),
-                        ),
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('med_reminder'),
-                          subtitle: app.t('med_reminder_sub'),
-                          icon: Icons.alarm_rounded,
-                          color: Colors.orangeAccent,
-                          page: const MedicineReminderScreen(),
-                        ),
-                      ],
-                    ),
-
-                    _sectionHeader(
-                      app.t('emergency_comm_sec'),
-                      Icons.volunteer_activism_rounded,
-                    ),
-                    GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 1.38,
-                      children: [
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('rare_blood'),
-                          subtitle: 'O-, AB-, B-, A-',
-                          icon: Icons.bloodtype_rounded,
-                          color: AppTheme.primaryRed,
-                          page: const RareBloodScreen(),
-                        ),
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('blood_heroes'),
-                          subtitle: app.t('blood_heroes_sub'),
-                          icon: Icons.emoji_events_rounded,
-                          color: Colors.amber,
-                          page: const BloodHeroesScreen(),
-                        ),
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('whistle_quake'),
-                          subtitle: app.t('whistle_quake_sub'),
-                          icon: Icons.campaign_rounded,
-                          color: Colors.redAccent,
-                          page: const EmergencyWhistleScreen(),
-                        ),
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('fake_call'),
-                          subtitle: app.t('fake_call_sub'),
-                          icon: Icons.phone_in_talk_rounded,
-                          color: AppTheme.accentGreen,
-                          page: const FakeCallScreen(),
-                        ),
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('lost_docs'),
-                          subtitle: app.t('lost_docs_sub'),
-                          icon: Icons.badge_rounded,
-                          color: Colors.deepOrangeAccent,
-                          page: const LostFoundScreen(),
-                        ),
-                        _modernBentoCard(
-                          context: context,
-                          title: app.t('charity'),
-                          subtitle: app.t('charity_sub'),
-                          icon: Icons.volunteer_activism_rounded,
-                          color: Colors.pinkAccent,
-                          page: const CharityCampaignsScreen(),
-                        ),
-                      ],
-                    ),
-
-                    _sectionHeader(
-                      app.t('on_duty_pharms_sec'),
-                      Icons.local_pharmacy_rounded,
-                    ),
-                    StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('pharmacies')
-                          .orderBy('createdAt', descending: true)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(20),
-                              child: CircularProgressIndicator(),
-                            ),
-                          );
-                        }
-                        final docs = List<QueryDocumentSnapshot>.from(
-                          snapshot.data?.docs ?? [],
-                        );
-                        docs.sort((a, b) {
-                          final aDuty =
-                              ((a.data() as Map)['isOnDuty'] == true) ? 0 : 1;
-                          final bDuty =
-                              ((b.data() as Map)['isOnDuty'] == true) ? 0 : 1;
-                          return aDuty.compareTo(bDuty);
-                        });
-
-                        if (docs.isEmpty) {
-                          return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Text(app.t('no_pharms_yet')),
-                            ),
-                          );
-                        }
-                        return Column(
-                          children: docs.map((doc) {
-                            final data = doc.data() as Map;
-                            final isOnDuty = data['isOnDuty'] == true;
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.all(14),
-                                leading: CircleAvatar(
-                                  backgroundColor: isOnDuty
-                                      ? AppTheme.accentGreen
-                                      : Colors.blueGrey,
-                                  child: const Icon(
-                                    Icons.local_pharmacy_rounded,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                title: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${data['name'] ?? ''}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isOnDuty
-                                            ? AppTheme.accentGreen
-                                                .withValues(alpha: 0.16)
-                                            : Colors.grey
-                                                .withValues(alpha: 0.16),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        isOnDuty
-                                            ? app.t('on_duty_tag')
-                                            : app.t('normal_tag'),
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: isOnDuty
-                                              ? AppTheme.accentGreen
-                                              : Colors.white60,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                subtitle: Text(
-                                  '${data['area'] ?? ''} • ${data['address'] ?? ''}',
-                                ),
-                                trailing: IconButton.filled(
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: AppTheme.accentGreen,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  icon: const Icon(Icons.call_rounded),
-                                  onPressed: () =>
-                                      _callPhone('${data['phone'] ?? ''}'),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-
-                // ٢. ژمارە بەپەلەکان
-                ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _emergencyTile(
-                      app.t('emg_ambulance'),
-                      '122',
-                      Icons.medical_services_rounded,
-                      AppTheme.primaryRed,
-                    ),
-                    _emergencyTile(
-                      app.t('emg_police'),
-                      '104',
-                      Icons.local_police_rounded,
-                      AppTheme.accentBlue,
-                    ),
-                    _emergencyTile(
-                      app.t('emg_fire'),
-                      '115',
-                      Icons.local_fire_department_rounded,
-                      Colors.orange.shade700,
-                    ),
-                    _emergencyTile(
-                      app.t('emg_traffic'),
-                      '188',
-                      Icons.traffic_rounded,
-                      Colors.indigoAccent,
-                    ),
-                    _emergencyTile(
-                      app.t('emg_golan'),
-                      '122',
-                      Icons.local_hospital_rounded,
-                      AppTheme.accentGreen,
-                    ),
-                  ],
-                ),
-
-                // ٣. ونبووان و هاوکاری
-                Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.accentBlue,
                           ),
-                          onPressed: () =>
-                              _openAddUrgentHelpSheet(context, app),
-                          icon: const Icon(Icons.add_alert_rounded),
-                          label: Text(app.t('add_urgent_help')),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF059669), Color(0xFF0D9488)],
+                              ),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Row(
+                              children: [
+                                const CircleAvatar(
+                                  radius: 24,
+                                  backgroundColor: Colors.white24,
+                                  child: Icon(
+                                    Icons.medication_rounded,
+                                    color: Colors.white,
+                                    size: 26,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        app.t('order_med_title'),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        app.t('order_med_sub'),
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: StreamBuilder<QuerySnapshot>(
+                      const SizedBox(height: 14),
+                      _aiHubCard(context, app),
+                      _sectionHeader(
+                        app.t('health_services_sec'),
+                        Icons.local_hospital_rounded,
+                      ),
+                      GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: 1.38,
+                        children: [
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('home_nurse'),
+                            subtitle: app.t('home_nurse_sub'),
+                            icon: Icons.medical_information_rounded,
+                            color: AppTheme.accentGreen,
+                            page: const HomeNurseScreen(),
+                          ),
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('doctors_labs'),
+                            subtitle: app.t('doctors_labs_sub'),
+                            icon: Icons.local_hospital_rounded,
+                            color: AppTheme.accentBlue,
+                            page: const DoctorsDirectoryScreen(),
+                          ),
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('oxygen_bank'),
+                            subtitle: app.t('oxygen_bank_sub'),
+                            icon: Icons.air_rounded,
+                            color: Colors.indigoAccent,
+                            page: const OxygenBankScreen(),
+                          ),
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('med_reminder'),
+                            subtitle: app.t('med_reminder_sub'),
+                            icon: Icons.alarm_rounded,
+                            color: Colors.orangeAccent,
+                            page: const MedicineReminderScreen(),
+                          ),
+                        ],
+                      ),
+                      _sectionHeader(
+                        app.t('emergency_comm_sec'),
+                        Icons.volunteer_activism_rounded,
+                      ),
+                      GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: 1.38,
+                        children: [
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('rare_blood'),
+                            subtitle: 'O-, AB-, B-, A-',
+                            icon: Icons.bloodtype_rounded,
+                            color: AppTheme.primaryRed,
+                            page: const RareBloodScreen(),
+                          ),
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('blood_heroes'),
+                            subtitle: app.t('blood_heroes_sub'),
+                            icon: Icons.emoji_events_rounded,
+                            color: Colors.amber,
+                            page: const BloodHeroesScreen(),
+                          ),
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('whistle_quake'),
+                            subtitle: app.t('whistle_quake_sub'),
+                            icon: Icons.campaign_rounded,
+                            color: Colors.redAccent,
+                            page: const EmergencyWhistleScreen(),
+                          ),
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('fake_call'),
+                            subtitle: app.t('fake_call_sub'),
+                            icon: Icons.phone_in_talk_rounded,
+                            color: AppTheme.accentGreen,
+                            page: const FakeCallScreen(),
+                          ),
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('lost_docs'),
+                            subtitle: app.t('lost_docs_sub'),
+                            icon: Icons.badge_rounded,
+                            color: Colors.deepOrangeAccent,
+                            page: const LostFoundScreen(),
+                          ),
+                          _modernBentoCard(
+                            context: context,
+                            title: app.t('charity'),
+                            subtitle: app.t('charity_sub'),
+                            icon: Icons.volunteer_activism_rounded,
+                            color: Colors.pinkAccent,
+                            page: const CharityCampaignsScreen(),
+                          ),
+                        ],
+                      ),
+                      _sectionHeader(
+                        app.t('on_duty_pharms_sec'),
+                        Icons.local_pharmacy_rounded,
+                      ),
+                      StreamBuilder<QuerySnapshot>(
                         stream: FirebaseFirestore.instance
-                            .collection('urgent_help')
-                            .where('status', isEqualTo: 'active')
+                            .collection('pharmacies')
                             .orderBy('createdAt', descending: true)
                             .snapshots(),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
                             return const Center(
-                              child: CircularProgressIndicator(),
+                              child: Padding(
+                                padding: EdgeInsets.all(20),
+                                child: CircularProgressIndicator(),
+                              ),
                             );
                           }
-                          final docs = snapshot.data?.docs ?? [];
+                          final docs = List<QueryDocumentSnapshot>.from(
+                            snapshot.data?.docs ?? [],
+                          );
+                          docs.sort((a, b) {
+                            final aDuty =
+                                ((a.data() as Map)['isOnDuty'] == true) ? 0 : 1;
+                            final bDuty =
+                                ((b.data() as Map)['isOnDuty'] == true) ? 0 : 1;
+                            return aDuty.compareTo(bDuty);
+                          });
+
                           if (docs.isEmpty) {
                             return Center(
-                              child: Text(app.t('no_urgent_help')),
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Text(app.t('no_pharms_yet')),
+                              ),
                             );
                           }
-                          return ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: docs.length,
-                            itemBuilder: (context, index) {
-                              final doc = docs[index];
+                          return Column(
+                            children: docs.map((doc) {
                               final data = doc.data() as Map;
-                              final type = '${data['type'] ?? ''}';
-                              final isMissing = type == 'ونبوو';
-                              final imgB64 = data['imageBase64'] as String?;
-
+                              final isOnDuty = data['isOnDuty'] == true;
                               return Card(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                margin: const EdgeInsets.only(bottom: 10),
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.all(14),
+                                  leading: CircleAvatar(
+                                    backgroundColor: isOnDuty
+                                        ? AppTheme.accentGreen
+                                        : Colors.blueGrey,
+                                    child: const Icon(
+                                      Icons.local_pharmacy_rounded,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  title: Row(
                                     children: [
-                                      if (imgB64 != null &&
-                                          imgB64.isNotEmpty) ...[
-                                        ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          child: Image.memory(
-                                            base64Decode(imgB64),
-                                            height: 170,
-                                            width: double.infinity,
-                                            fit: BoxFit.cover,
+                                      Expanded(
+                                        child: Text(
+                                          '${data['name'] ?? ''}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                        const SizedBox(height: 10),
-                                      ],
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: isMissing
-                                                  ? AppTheme.primaryRed
-                                                      .withValues(alpha: 0.14)
-                                                  : AppTheme.accentBlue
-                                                      .withValues(alpha: 0.14),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              type,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold,
-                                                color: isMissing
-                                                    ? AppTheme.primaryRed
-                                                    : AppTheme.accentBlue,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              '${data['area'] ?? ''}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.white60,
-                                              ),
-                                            ),
-                                          ),
-                                          IconButton(
-                                            tooltip: app.t('report_post'),
-                                            icon: const Icon(
-                                              Icons.flag_outlined,
-                                              size: 18,
-                                              color: Colors.white60,
-                                            ),
-                                            onPressed: () =>
-                                                AntiSpamService.openReportDialog(
-                                              context,
-                                              collection: 'urgent_help',
-                                              docId: doc.id,
-                                              itemTitle: '${data['title'] ?? ''}',
-                                            ),
-                                          ),
-                                        ],
                                       ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        '${data['title'] ?? ''}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
                                         ),
-                                      ),
-                                      if ('${data['description'] ?? ''}'
-                                          .isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        Text('${data['description']}'),
-                                      ],
-                                      const SizedBox(height: 10),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.end,
-                                        children: [
-                                          OutlinedButton.icon(
-                                            onPressed: () {
-                                              SharePlus.instance.share(
-                                                ShareParams(
-                                                  text:
-                                                      '📢 ${data['type'] ?? ''} (${app.t('app_title')})\n'
-                                                      '${data['title'] ?? ''}\n'
-                                                      '${data['description'] ?? ''}\n'
-                                                      '${data['area'] ?? ''} | ${data['phone'] ?? ''}',
-                                                ),
-                                              );
-                                            },
-                                            icon: const Icon(
-                                              Icons.share_rounded,
-                                              size: 18,
-                                            ),
-                                            label: Text(app.t('share_btn')),
+                                        decoration: BoxDecoration(
+                                          color: isOnDuty
+                                              ? AppTheme.accentGreen
+                                                  .withValues(alpha: 0.16)
+                                              : Colors.grey
+                                                  .withValues(alpha: 0.16),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          isOnDuty
+                                              ? app.t('on_duty_tag')
+                                              : app.t('normal_tag'),
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: isOnDuty
+                                                ? AppTheme.accentGreen
+                                                : Colors.white60,
                                           ),
-                                          const SizedBox(width: 8),
-                                          ElevatedButton.icon(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  AppTheme.accentGreen,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 14,
-                                                vertical: 8,
-                                              ),
-                                            ),
-                                            onPressed: () => _callPhone(
-                                              '${data['phone'] ?? ''}',
-                                            ),
-                                            icon: const Icon(
-                                              Icons.call_rounded,
-                                              size: 18,
-                                            ),
-                                            label:
-                                                Text('${data['phone'] ?? ''}'),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     ],
                                   ),
+                                  subtitle: Text(
+                                    '${data['area'] ?? ''} • ${data['address'] ?? ''}',
+                                  ),
+                                  trailing: IconButton.filled(
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: AppTheme.accentGreen,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    icon: const Icon(Icons.call_rounded),
+                                    onPressed: () =>
+                                        _callPhone('${data['phone'] ?? ''}'),
+                                  ),
                                 ),
                               );
-                            },
+                            }).toList(),
                           );
                         },
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
 
-                // ٤. فریاگوزاریی سەرەتایی
-                ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _FirstAidCard(
-                      title: app.t('fa_bleeding'),
-                      icon: Icons.bloodtype_rounded,
-                      steps: [
-                        app.t('fa_bleeding_1'),
-                        app.t('fa_bleeding_2'),
-                      ],
-                    ),
-                    _FirstAidCard(
-                      title: app.t('fa_burn'),
-                      icon: Icons.local_fire_department_rounded,
-                      steps: [
-                        app.t('fa_burn_1'),
-                        app.t('fa_burn_2'),
-                      ],
-                    ),
-                    _FirstAidCard(
-                      title: app.t('fa_faint'),
-                      icon: Icons.monitor_heart_rounded,
-                      steps: [
-                        app.t('fa_faint_1'),
-                        app.t('fa_faint_2'),
-                      ],
-                    ),
-                    _FirstAidCard(
-                      title: app.t('fa_choke'),
-                      icon: Icons.air_rounded,
-                      steps: [app.t('fa_choke_1')],
-                    ),
-                    _FirstAidCard(
-                      title: app.t('fa_bite'),
-                      icon: Icons.warning_amber_rounded,
-                      steps: [app.t('fa_bite_1')],
-                    ),
-                  ],
-                ),
-              ],
+                  // ٢. ژمارە بەپەلەکان
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      _emergencyTile(
+                        app.t('emg_ambulance'),
+                        '122',
+                        Icons.medical_services_rounded,
+                        AppTheme.primaryRed,
+                      ),
+                      _emergencyTile(
+                        app.t('emg_police'),
+                        '104',
+                        Icons.local_police_rounded,
+                        AppTheme.accentBlue,
+                      ),
+                      _emergencyTile(
+                        app.t('emg_fire'),
+                        '115',
+                        Icons.local_fire_department_rounded,
+                        Colors.orange.shade700,
+                      ),
+                      _emergencyTile(
+                        app.t('emg_traffic'),
+                        '188',
+                        Icons.traffic_rounded,
+                        Colors.indigoAccent,
+                      ),
+                      _emergencyTile(
+                        app.t('emg_golan'),
+                        '122',
+                        Icons.local_hospital_rounded,
+                        AppTheme.accentGreen,
+                      ),
+                    ],
+                  ),
+
+                  // ٣. ونبووان و هاوکاری
+                  Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.accentBlue,
+                            ),
+                            onPressed: () =>
+                                _openAddUrgentHelpSheet(context, app),
+                            icon: const Icon(Icons.add_alert_rounded),
+                            label: Text(app.t('add_urgent_help')),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: StreamBuilder<QuerySnapshot>(
+                          stream: FirebaseFirestore.instance
+                              .collection('urgent_help')
+                              .where('status', isEqualTo: 'active')
+                              .orderBy('createdAt', descending: true)
+                              .snapshots(),
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            final docs = snapshot.data?.docs ?? [];
+                            if (docs.isEmpty) {
+                              return Center(
+                                child: Text(app.t('no_urgent_help')),
+                              );
+                            }
+                            return ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: docs.length,
+                              itemBuilder: (context, index) {
+                                final doc = docs[index];
+                                final data = doc.data() as Map;
+                                final type = '${data['type'] ?? ''}';
+                                final isMissing = type == 'ونبوو';
+                                final imgB64 = data['imageBase64'] as String?;
+
+                                return Card(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (imgB64 != null &&
+                                            imgB64.isNotEmpty) ...[
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                            child: Image.memory(
+                                              base64Decode(imgB64),
+                                              height: 170,
+                                              width: double.infinity,
+                                              fit: BoxFit.cover,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                        ],
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 3,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: isMissing
+                                                    ? AppTheme.primaryRed
+                                                        .withValues(alpha: 0.14)
+                                                    : AppTheme.accentBlue
+                                                        .withValues(alpha: 0.14),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                type,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: isMissing
+                                                      ? AppTheme.primaryRed
+                                                      : AppTheme.accentBlue,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                '${data['area'] ?? ''}',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: Colors.white60,
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              tooltip: app.t('report_post'),
+                                              icon: const Icon(
+                                                Icons.flag_outlined,
+                                                size: 18,
+                                                color: Colors.white60,
+                                              ),
+                                              onPressed: () => AntiSpamService
+                                                  .openReportDialog(
+                                                context,
+                                                collection: 'urgent_help',
+                                                docId: doc.id,
+                                                itemTitle:
+                                                    '${data['title'] ?? ''}',
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          '${data['title'] ?? ''}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                        if ('${data['description'] ?? ''}'
+                                            .isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text('${data['description']}'),
+                                        ],
+                                        const SizedBox(height: 10),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.end,
+                                          children: [
+                                            OutlinedButton.icon(
+                                              onPressed: () {
+                                                SharePlus.instance.share(
+                                                  ShareParams(
+                                                    text:
+                                                        '📢 ${data['type'] ?? ''} (${app.t('app_title')})\n'
+                                                        '${data['title'] ?? ''}\n'
+                                                        '${data['description'] ?? ''}\n'
+                                                        '${data['area'] ?? ''} | ${data['phone'] ?? ''}',
+                                                  ),
+                                                );
+                                              },
+                                              icon: const Icon(
+                                                Icons.share_rounded,
+                                                size: 18,
+                                              ),
+                                              label: Text(app.t('share_btn')),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            ElevatedButton.icon(
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor:
+                                                    AppTheme.accentGreen,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 14,
+                                                  vertical: 8,
+                                                ),
+                                              ),
+                                              onPressed: () => _callPhone(
+                                                '${data['phone'] ?? ''}',
+                                              ),
+                                              icon: const Icon(
+                                                Icons.call_rounded,
+                                                size: 18,
+                                              ),
+                                              label: Text(
+                                                '${data['phone'] ?? ''}',
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // ٤. فریاگوزاریی سەرەتایی
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      _FirstAidCard(
+                        title: app.t('fa_bleeding'),
+                        icon: Icons.bloodtype_rounded,
+                        steps: [
+                          app.t('fa_bleeding_1'),
+                          app.t('fa_bleeding_2'),
+                        ],
+                      ),
+                      _FirstAidCard(
+                        title: app.t('fa_burn'),
+                        icon: Icons.local_fire_department_rounded,
+                        steps: [
+                          app.t('fa_burn_1'),
+                          app.t('fa_burn_2'),
+                        ],
+                      ),
+                      _FirstAidCard(
+                        title: app.t('fa_faint'),
+                        icon: Icons.monitor_heart_rounded,
+                        steps: [
+                          app.t('fa_faint_1'),
+                          app.t('fa_faint_2'),
+                        ],
+                      ),
+                      _FirstAidCard(
+                        title: app.t('fa_choke'),
+                        icon: Icons.air_rounded,
+                        steps: [app.t('fa_choke_1')],
+                      ),
+                      _FirstAidCard(
+                        title: app.t('fa_bite'),
+                        icon: Icons.warning_amber_rounded,
+                        steps: [app.t('fa_bite_1')],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

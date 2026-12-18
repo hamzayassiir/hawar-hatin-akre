@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class RealtimeAlertListener {
@@ -12,30 +13,68 @@ class RealtimeAlertListener {
   bool _started = false;
 
   Future<void> start() async {
-    if (_started) return;
+    if (_started || kIsWeb) return;
     _started = true;
 
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    await _notifications.initialize(
-      const InitializationSettings(android: androidInit),
+    const darwinInit = DarwinInitializationSettings(
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
     );
 
-    final startTime = Timestamp.now();
+    await _notifications.initialize(
+      const InitializationSettings(
+        android: androidInit,
+        iOS: darwinInit,
+      ),
+    );
 
-    // ئاگادارکردنەوەی سەیدەلییەکان بۆ داواکاریی نوێی دەرمان
+    // ١. ئاگادارکردنەوەی گشتی بۆ داواکاریی نوێی خوێن (بۆ هەموو بەکارهێنەران)
+    bool bloodFirst = true;
+    _subs.add(
+      FirebaseFirestore.instance
+          .collection('blood_requests')
+          .orderBy('createdAt', descending: true)
+          .limit(5)
+          .snapshots()
+          .listen((snap) async {
+        if (bloodFirst) {
+          bloodFirst = false;
+          return;
+        }
+        for (final change in snap.docChanges) {
+          if (change.type == DocumentChangeType.added) {
+            final d = change.doc.data();
+            await _show(
+              '🩸 داواکاریی بەپەلەی خوێن (${d?['blood'] ?? ''})',
+              'پێویستمان بە گرووپی ${d?['blood'] ?? ''} هەیە لە ${d?['hospital'] ?? ''} - ${d?['area'] ?? ''}',
+            );
+          }
+        }
+      }),
+    );
+
+    // ٢. ئاگادارکردنەوەی سەیدەلییەکان بۆ داواکاریی نوێی دەرمان
+    bool medFirst = true;
     _subs.add(
       FirebaseFirestore.instance
           .collection('medicine_requests')
-          .where('createdAt', isGreaterThan: startTime)
+          .orderBy('createdAt', descending: true)
+          .limit(5)
           .snapshots()
           .listen((snap) async {
+        if (medFirst) {
+          medFirst = false;
+          return;
+        }
         final user = FirebaseAuth.instance.currentUser;
         if (user == null) return;
         for (final change in snap.docChanges) {
           if (change.type == DocumentChangeType.added) {
             final d = change.doc.data();
             await _show(
-              'داواکاریی نوێی دەرمان 💊',
+              '💊 داواکاریی نوێی دەرمان',
               '${d?['medicineName'] ?? 'دەرمان'} - ${d?['area'] ?? ''}',
             );
           }
@@ -43,40 +82,27 @@ class RealtimeAlertListener {
       }),
     );
 
-    // ئاگادارکردنەوەی پەرستاران بۆ داواکاریی نوێی پەرستاری
+    // ٣. ئاگادارکردنەوەی پەرستاران بۆ داواکاریی نوێی پەرستاری
+    bool nurseFirst = true;
     _subs.add(
       FirebaseFirestore.instance
           .collection('nurse_requests')
-          .where('createdAt', isGreaterThan: startTime)
+          .orderBy('createdAt', descending: true)
+          .limit(5)
           .snapshots()
           .listen((snap) async {
+        if (nurseFirst) {
+          nurseFirst = false;
+          return;
+        }
         final user = FirebaseAuth.instance.currentUser;
         if (user == null) return;
         for (final change in snap.docChanges) {
           if (change.type == DocumentChangeType.added) {
             final d = change.doc.data();
             await _show(
-              'داواکاریی پەرستاری ماڵەوە 🩺',
+              '🩺 داواکاریی پەرستاری ماڵەوە',
               '${d?['serviceType'] ?? ''} - ${d?['area'] ?? ''}',
-            );
-          }
-        }
-      }),
-    );
-
-    // ئاگادارکردنەوەی گشتی بۆ داواکاریی نوێی خوێن
-    _subs.add(
-      FirebaseFirestore.instance
-          .collection('blood_requests')
-          .where('createdAt', isGreaterThan: startTime)
-          .snapshots()
-          .listen((snap) async {
-        for (final change in snap.docChanges) {
-          if (change.type == DocumentChangeType.added) {
-            final d = change.doc.data();
-            await _show(
-              'داواکاریی بەپەلەی خوێن (${d?['blood'] ?? ''}) 🩸',
-              '${d?['hospital'] ?? ''} - ${d?['area'] ?? ''}',
             );
           }
         }
@@ -91,6 +117,12 @@ class RealtimeAlertListener {
         'ئاگادارکردنەوەکانی هاوار هاتن',
         importance: Importance.max,
         priority: Priority.high,
+        playSound: true,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
       ),
     );
     await _notifications.show(

@@ -4,6 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../core/services/request_status_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/request_status_badge.dart';
 
 class PharmacyPortalScreen extends StatelessWidget {
   const PharmacyPortalScreen({super.key});
@@ -54,7 +57,7 @@ class PharmacyPortalScreen extends StatelessWidget {
                         const Icon(
                           Icons.lock_rounded,
                           size: 64,
-                          color: Colors.red,
+                          color: AppTheme.primaryRed,
                         ),
                         const SizedBox(height: 14),
                         const Text(
@@ -65,7 +68,7 @@ class PharmacyPortalScreen extends StatelessWidget {
                         const SizedBox(height: 18),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red.shade700,
+                            backgroundColor: AppTheme.primaryRed,
                             foregroundColor: Colors.white,
                           ),
                           onPressed: () => FirebaseAuth.instance.signOut(),
@@ -157,69 +160,81 @@ class _PharmacyLoginViewState extends State<_PharmacyLoginView> {
           constraints: const BoxConstraints(maxWidth: 420),
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(
-                  Icons.local_pharmacy_rounded,
-                  size: 64,
-                  color: Colors.green,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'چوونەژوورەوەی تایبەت بە سەیدەلییەکانی ئاکرێ',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'هەژمار تەنها لەلایەن ئەدمینەوە دروست دەکرێت',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey),
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'ئیمەیڵی سەیدەلیە',
-                    border: OutlineInputBorder(),
+            child: Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceDark,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppTheme.cardBorder),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(
+                    Icons.local_pharmacy_rounded,
+                    size: 58,
+                    color: AppTheme.accentGreen,
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _passCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'وشەی نهێنی',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'چوونەژوورەوەی تایبەت بە سەیدەلییەکانی ئاکرێ',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(_error!, style: const TextStyle(color: Colors.red)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'هەژمار تەنها لەلایەن ئەدمینەوە دروست دەکرێت',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Colors.white60),
+                  ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: _emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'ئیمەیڵی سەیدەلیە',
+                      prefixIcon: Icon(Icons.email_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _passCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'وشەی نهێنی',
+                      prefixIcon: Icon(Icons.lock_rounded),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      _error!,
+                      style: const TextStyle(
+                        color: AppTheme.primaryRed,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.accentGreen,
+                    ),
+                    onPressed: _loading ? null : _login,
+                    child: _loading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text('چوونەژوورەوە'),
+                  ),
                 ],
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green.shade700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: _loading ? null : _login,
-                  child: _loading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text('چوونەژوورەوە'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -304,7 +319,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
     if (showMessage && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('زانیاری و لۆکەیشنی سەیدەلییەکە پاشەکەوت کرا.'),
+          content: Text('زانیاری و لۆکەیشنی سەیدەلییەکە پاشەکەوت کرا ✓'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -336,7 +351,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('تکایە ڕێگەپێدانی شوێن (Location) بۆ ئەپەکە چالاک بکە.'),
+              content: Text('تکایە ڕێگەپێدانی شوێن (Location) چالاک بکە.'),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -392,6 +407,8 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text('قبوڵکردن و ناردنی لۆکەیشن'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -400,7 +417,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
               controller: priceCtrl,
               decoration: const InputDecoration(
                 labelText: 'نرخ (بۆ نموونە: ٥,٠٠٠ دینار)',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.payments_rounded),
               ),
             ),
             const SizedBox(height: 10),
@@ -408,19 +425,22 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
               controller: noteCtrl,
               decoration: const InputDecoration(
                 labelText: 'تێبینی (بۆ نموونە: ئەڵمانییەکەی هەیە)',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.notes_rounded),
               ),
             ),
             const SizedBox(height: 10),
-            Row(
+            const Row(
               children: [
-                Icon(Icons.location_on_rounded,
-                    size: 16, color: Colors.green.shade600),
-                const SizedBox(width: 6),
-                const Expanded(
+                Icon(
+                  Icons.location_on_rounded,
+                  size: 16,
+                  color: AppTheme.accentGreen,
+                ),
+                SizedBox(width: 6),
+                Expanded(
                   child: Text(
-                    'لۆکەیشنی سەیدەلییەکەت ڕاستەوخۆ بۆ داواکار دەنێردرێت.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    'لۆکەیشنی سەیدەلییەکەت ڕاستەوخۆ بۆ داواکار دەنێردرێت و داواکارییەکە قفڵ دەبێت.',
+                    style: TextStyle(fontSize: 11.5, color: Colors.white60),
                   ),
                 ),
               ],
@@ -434,8 +454,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green.shade700,
-              foregroundColor: Colors.white,
+              backgroundColor: AppTheme.accentGreen,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('قبوڵکردن و ناردن'),
@@ -459,6 +478,8 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
         'status': 'accepted',
         'acceptedByUid': widget.user.uid,
         'acceptedByPharmacy': _nameCtrl.text.trim(),
+        'acceptedByName': _nameCtrl.text.trim(),
+        'acceptedByPhone': _phoneCtrl.text.trim(),
         'pharmacyPhone': _phoneCtrl.text.trim(),
         'pharmacyAddress': _addressCtrl.text.trim(),
         'pharmacyPrice': priceCtrl.text.trim(),
@@ -476,10 +497,10 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
         SnackBar(
           content: Text(
             accepted
-                ? 'داواکارییەکە قبوڵ کرا و لۆکەیشنی سەیدەلییەکەت ڕاستەوخۆ نێردرا.'
-                : 'ئەم داواکارییە پێشتر لەلایەن سەیدەلییەکی ترەوە قبوڵ کراوە.',
+                ? 'داواکارییەکە قبوڵ کرا و قفڵ کرا ✓'
+                : 'ئەم داواکارییە پێشتر لەلایەن سەیدەلییەکی ترەوە قبوڵ کراوە!',
           ),
-          backgroundColor: accepted ? Colors.green.shade700 : Colors.orange,
+          backgroundColor: accepted ? AppTheme.accentGreen : Colors.orange,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -514,7 +535,8 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
         children: [
           ExpansionTile(
             initiallyExpanded: _nameCtrl.text.isEmpty || _lat == null,
-            leading: const Icon(Icons.store_rounded, color: Colors.green),
+            leading:
+                const Icon(Icons.store_rounded, color: AppTheme.accentGreen),
             title: Text(
               _nameCtrl.text.isEmpty
                   ? 'ڕێکخستنی زانیاری و لۆکەیشنی سەیدەلییەکەت'
@@ -525,32 +547,25 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
               _lat != null
                   ? '${widget.user.email ?? ''} • GPS تۆمارکراوە ✓'
                   : 'تکایە لۆکەیشنی GPS تۆمار بکە',
+              style: const TextStyle(color: Colors.white60, fontSize: 12),
             ),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
               TextField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'ناوی سەیدەلیە',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'ناوی سەیدەلیە'),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'ژمارەی مۆبایلی سەیدەلیە',
-                  border: OutlineInputBorder(),
-                ),
+                decoration:
+                    const InputDecoration(labelText: 'ژمارەی مۆبایلی سەیدەلیە'),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _addressCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'ناونیشانی ورد',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'ناونیشانی ورد'),
               ),
               const SizedBox(height: 10),
               Row(
@@ -558,7 +573,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _gettingLoc ? null : () => _captureGps(),
-                      icon: const Icon(Icons.my_location_rounded),
+                      icon: const Icon(Icons.my_location_rounded, size: 18),
                       label:
                           Text(_gettingLoc ? 'چاوەڕوان بە...' : 'وەرگرتنی GPS'),
                     ),
@@ -566,6 +581,9 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.accentGreen,
+                      ),
                       onPressed: () => _saveProfile(),
                       child: const Text('پاشەکەوتکردن'),
                     ),
@@ -579,7 +597,8 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('medicine_requests')
-                  .where('status', isEqualTo: 'pending')
+                  .orderBy('createdAt', descending: true)
+                  .limit(40)
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -588,7 +607,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
                 final docs = snapshot.data?.docs ?? [];
                 if (docs.isEmpty) {
                   return const Center(
-                    child: Text('لە ئێستادا هیچ داواکارییەکی نوێی دەرمان نییە.'),
+                    child: Text('لە ئێستادا هیچ داواکارییەکی دەرمان نییە.'),
                   );
                 }
                 return ListView.builder(
@@ -598,54 +617,136 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
                     final doc = docs[index];
                     final data = doc.data() as Map<String, dynamic>;
                     final imgB64 = data['imageBase64'] as String?;
+                    final status = '${data['status'] ?? 'pending'}';
+                    final acceptedByUid = data['acceptedByUid'] as String?;
+                    final acceptedByPharmacy =
+                        '${data['acceptedByPharmacy'] ?? data['acceptedByName'] ?? ''}';
+                    final isMine = acceptedByUid == widget.user.uid;
+                    final isLocked =
+                        status == 'accepted' || status == 'completed';
 
-                    return Card(
+                    return Container(
                       margin: const EdgeInsets.only(bottom: 12),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (imgB64 != null && imgB64.isNotEmpty) ...[
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Image.memory(
-                                  base64Decode(imgB64),
-                                  height: 170,
-                                  fit: BoxFit.cover,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceDark,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: status == 'completed'
+                              ? AppTheme.accentGreen.withValues(alpha: 0.45)
+                              : status == 'accepted'
+                                  ? AppTheme.accentBlue.withValues(alpha: 0.45)
+                                  : AppTheme.cardBorder,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Flexible(
+                                child: RequestStatusBadge(
+                                  status: status,
+                                  acceptedByName: acceptedByPharmacy.isNotEmpty
+                                      ? acceptedByPharmacy
+                                      : null,
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              if (status == 'accepted' && isMine)
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppTheme.accentGreen,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () =>
+                                      RequestStatusService.markCompleted(
+                                    collection: 'medicine_requests',
+                                    docId: doc.id,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'تەواوبوو',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
                             ],
-                            Text(
-                              'دەرمان: ${data['medicineName'] ?? ''}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                          ),
+                          const SizedBox(height: 10),
+                          RequestProgressSteps(status: status),
+                          const SizedBox(height: 12),
+                          if (imgB64 != null && imgB64.isNotEmpty) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.memory(
+                                base64Decode(imgB64),
+                                height: 170,
+                                fit: BoxFit.cover,
                               ),
                             ),
-                            if ('${data['notes'] ?? ''}'.isNotEmpty)
-                              Text('تێبینی: ${data['notes']}'),
-                            Text(
-                              'ناوچە: ${data['area'] ?? ''}',
-                              style: const TextStyle(color: Colors.grey),
-                            ),
-                            const SizedBox(height: 12),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.green.shade700,
-                                foregroundColor: Colors.white,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                              onPressed: () => _acceptRequest(doc),
-                              icon: const Icon(Icons.check_rounded),
-                              label: const Text(
-                                'لام هەیە و قبوڵی دەکەم (ناردنی نرخ و لۆکەیشن)',
-                              ),
-                            ),
+                            const SizedBox(height: 10),
                           ],
-                        ),
+                          Text(
+                            'دەرمان: ${data['medicineName'] ?? ''}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          if ('${data['notes'] ?? ''}'.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                'تێبینی: ${data['notes']}',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'ناوچە: ${data['area'] ?? ''}',
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: isLocked
+                                  ? Colors.blueGrey.shade800
+                                  : AppTheme.accentGreen,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            onPressed:
+                                isLocked ? null : () => _acceptRequest(doc),
+                            icon: Icon(
+                              isLocked
+                                  ? Icons.lock_rounded
+                                  : Icons.check_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              status == 'completed'
+                                  ? 'تەواوبوو ✓'
+                                  : isLocked
+                                      ? 'وەرگیراوە لەلایەن $acceptedByPharmacy'
+                                      : 'لام هەیە و قبوڵی دەکەم (ناردنی نرخ و لۆکەیشن)',
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },

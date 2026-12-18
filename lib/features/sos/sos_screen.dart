@@ -14,7 +14,8 @@ import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
 import '../blood/blood_screen.dart';
 import '../services/ai_symptom_checker_screen.dart';
-import '../services/services_screen.dart';
+import '../services/home_nurse_screen.dart';
+import '../services/medicine_request_screen.dart';
 
 class SosScreen extends StatefulWidget {
   const SosScreen({super.key});
@@ -42,10 +43,10 @@ class _SosScreenState extends State<SosScreen>
   bool get _isSosUnlocked => _sosVideoFile != null;
 
   static const _incidentTypes = [
-    ('incident_medical', Icons.medical_services_rounded),
-    ('incident_traffic', Icons.car_crash_rounded),
-    ('incident_fire', Icons.local_fire_department_rounded),
-    ('incident_police', Icons.local_police_rounded),
+    ('incident_medical', Icons.medical_services_rounded, Color(0xFFFF3B4E)),
+    ('incident_traffic', Icons.car_crash_rounded, Color(0xFFF59E0B)),
+    ('incident_fire', Icons.local_fire_department_rounded, Color(0xFFFB7185)),
+    ('incident_police', Icons.local_police_rounded, Color(0xFF38BDF8)),
   ];
 
   @override
@@ -53,7 +54,7 @@ class _SosScreenState extends State<SosScreen>
     super.initState();
     _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 2200),
     )..repeat();
     _loadLastSosId();
     _initShakeDetector();
@@ -121,7 +122,7 @@ class _SosScreenState extends State<SosScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(app.t('camera_perm_error')),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: AppTheme.primaryRed,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -138,7 +139,7 @@ class _SosScreenState extends State<SosScreen>
       ..showSnackBar(
         SnackBar(
           content: Text(app.t('record_video_first')),
-          backgroundColor: Colors.orange,
+          backgroundColor: Colors.orange.shade800,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -173,12 +174,10 @@ class _SosScreenState extends State<SosScreen>
 
   void _startHold() {
     if (_sending) return;
-
     if (!_isSosUnlocked) {
       _requireLiveVideoFirst();
       return;
     }
-
     _holdTimer?.cancel();
     const tickMs = 40;
     const totalMs = 1500;
@@ -315,30 +314,46 @@ class _SosScreenState extends State<SosScreen>
           ),
           child: Container(
             margin: const EdgeInsets.only(top: 14),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: AppTheme.primaryRed.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(
+                colors: [
+                  AppTheme.primaryRed.withValues(alpha: 0.22),
+                  AppTheme.surfaceDark,
+                ],
+              ),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: AppTheme.primaryRed.withValues(alpha: 0.55),
+                color: AppTheme.primaryRed.withValues(alpha: 0.5),
               ),
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.error_rounded,
-                  color: AppTheme.primaryRed,
-                  size: 20,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryRed,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    blood,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '${app.t('urgent_blood_banner')}: $blood${hospital.isNotEmpty ? ' • $hospital' : ''}',
+                    '${app.t('urgent_blood_banner')}${hospital.isNotEmpty ? ' • $hospital' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12.5,
                     ),
                   ),
@@ -346,7 +361,7 @@ class _SosScreenState extends State<SosScreen>
                 const Icon(
                   Icons.arrow_forward_ios_rounded,
                   color: Colors.white70,
-                  size: 14,
+                  size: 13,
                 ),
               ],
             ),
@@ -356,73 +371,85 @@ class _SosScreenState extends State<SosScreen>
     );
   }
 
-  Widget _quickCard({
+  Widget _bentoCard({
     required String title,
     required String badgeText,
     required IconData icon,
     required Color color,
     required VoidCallback onTap,
-    bool pillBadge = false,
   }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceDark,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.cardBorder, width: 1),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(icon, color: color, size: 26),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                color.withValues(alpha: 0.14),
+                AppTheme.surfaceDark,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-                color: Colors.white,
-              ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: color.withValues(alpha: 0.28),
+              width: 1,
             ),
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: pillBadge
-                    ? color.withValues(alpha: 0.18)
-                    : const Color(0xFF0F1929),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: pillBadge
-                      ? color.withValues(alpha: 0.45)
-                      : AppTheme.cardBorder,
-                ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(icon, color: color, size: 24),
+                  ),
+                  Icon(
+                    Icons.north_east_rounded,
+                    size: 16,
+                    color: Colors.white.withValues(alpha: 0.35),
+                  ),
+                ],
               ),
-              child: Text(
-                badgeText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: pillBadge ? color : Colors.white70,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    badgeText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: color.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -465,8 +492,8 @@ class _SosScreenState extends State<SosScreen>
           margin: const EdgeInsets.only(top: 14),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(16),
+            color: color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: color),
           ),
           child: Row(
@@ -500,59 +527,78 @@ class _SosScreenState extends State<SosScreen>
     final app = context.watch<AppController>();
     final isUnlocked = _isSosUnlocked;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-      child: Column(
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _incidentTypes.map((item) {
-                final selected = _incidentKey == item.$1;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(
-                    backgroundColor: AppTheme.surfaceDark,
-                    side: BorderSide(
-                      color:
-                          selected ? AppTheme.primaryRed : AppTheme.cardBorder,
+    return Material(
+      color: AppTheme.bgDark,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 42,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _incidentTypes.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final item = _incidentTypes[index];
+                  final selected = _incidentKey == item.$1;
+                  return GestureDetector(
+                    onTap: () => setState(() => _incidentKey = item.$1),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? item.$3.withValues(alpha: 0.2)
+                            : AppTheme.surfaceDark,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: selected ? item.$3 : AppTheme.cardBorder,
+                          width: selected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            item.$2,
+                            size: 16,
+                            color: selected ? item.$3 : Colors.white54,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            app.t(item.$1),
+                            style: TextStyle(
+                              color: selected ? Colors.white : Colors.white60,
+                              fontWeight:
+                                  selected ? FontWeight.w800 : FontWeight.w500,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    avatar: Icon(
-                      item.$2,
-                      size: 16,
-                      color: selected ? Colors.white : AppTheme.primaryRed,
-                    ),
-                    label: Text(app.t(item.$1)),
-                    selected: selected,
-                    selectedColor: AppTheme.primaryRed,
-                    labelStyle: TextStyle(
-                      color: selected ? Colors.white : Colors.white70,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                    onSelected: (_) => setState(() => _incidentKey = item.$1),
-                  ),
-                );
-              }).toList(),
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
-          GestureDetector(
-            onTapDown: (_) => _startHold(),
-            onTapUp: (_) => _cancelHold(),
-            onTapCancel: _cancelHold,
-            child: SizedBox(
-              width: 224,
-              height: 224,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (isUnlocked)
+
+            const SizedBox(height: 18),
+
+            GestureDetector(
+              onTapDown: (_) => _startHold(),
+              onTapUp: (_) => _cancelHold(),
+              onTapCancel: _cancelHold,
+              child: SizedBox(
+                width: 230,
+                height: 230,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
                     AnimatedBuilder(
                       animation: _pulseCtrl,
                       builder: (_, __) {
-                        final size = 165 + (_pulseCtrl.value * 58);
-                        final opacity = (1 - _pulseCtrl.value) * 0.38;
+                        final size = 164 + (_pulseCtrl.value * 66);
+                        final opacity = (1 - _pulseCtrl.value) * 0.35;
                         return Container(
                           width: size,
                           height: size,
@@ -564,181 +610,190 @@ class _SosScreenState extends State<SosScreen>
                         );
                       },
                     ),
-                  SizedBox(
-                    width: 188,
-                    height: 188,
-                    child: CircularProgressIndicator(
-                      value: _sending ? null : _holdProgress,
-                      strokeWidth: 7,
-                      backgroundColor: (isUnlocked
-                              ? AppTheme.primaryRed
-                              : Colors.grey.shade600)
-                          .withValues(alpha: 0.16),
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        isUnlocked ? AppTheme.primaryRed : Colors.grey.shade500,
+                    SizedBox(
+                      width: 192,
+                      height: 192,
+                      child: CircularProgressIndicator(
+                        value: _sending ? null : _holdProgress,
+                        strokeWidth: 6,
+                        backgroundColor:
+                            AppTheme.primaryRed.withValues(alpha: 0.16),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Colors.white,
+                        ),
                       ),
                     ),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    width: 164,
-                    height: 164,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: isUnlocked
-                            ? const [AppTheme.primaryRed, AppTheme.darkRed]
-                            : const [Color(0xFF334155), Color(0xFF1E293B)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      border: Border.all(
-                        color: isUnlocked
-                            ? Colors.redAccent.withValues(alpha: 0.6)
-                            : AppTheme.cardBorder,
-                        width: 2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color:
-                              (isUnlocked ? AppTheme.primaryRed : Colors.black)
-                                  .withValues(alpha: isUnlocked ? 0.5 : 0.35),
-                          blurRadius: 32,
-                          spreadRadius: 2,
+                    Container(
+                      width: 168,
+                      height: 168,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFF4D5E), Color(0xFFB91C2C)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                         ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          isUnlocked
-                              ? Icons.sos_rounded
-                              : Icons.videocam_off_rounded,
-                          size: isUnlocked ? 48 : 38,
-                          color: Colors.white,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          width: 2,
                         ),
-                        const SizedBox(height: 6),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text(
-                            _sending
-                                ? app.t('sending')
-                                : (isUnlocked
-                                    ? app.t('sos_hold')
-                                    : app.t('sos_locked')),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.primaryRed.withValues(alpha: 0.55),
+                            blurRadius: 36,
+                            spreadRadius: 4,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'SOS',
+                            style: TextStyle(
                               color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11.5,
+                              fontSize: 38,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2,
+                              height: 1.0,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Text(
+                              _sending
+                                  ? app.t('sending')
+                                  : (isUnlocked
+                                      ? app.t('sos_hold')
+                                      : app.t('sos_subtitle')),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          InkWell(
-            onTap: _captureSosVideo,
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-              decoration: BoxDecoration(
-                color: isUnlocked
-                    ? AppTheme.accentGreen.withValues(alpha: 0.14)
-                    : Colors.orange.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isUnlocked ? AppTheme.accentGreen : Colors.orange,
+                  ],
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isUnlocked
-                        ? Icons.check_circle_rounded
-                        : Icons.videocam_rounded,
-                    color: isUnlocked ? AppTheme.accentGreen : Colors.orange,
-                    size: 20,
+            ),
+
+            const SizedBox(height: 10),
+
+            InkWell(
+              onTap: _captureSosVideo,
+              borderRadius: BorderRadius.circular(30),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: isUnlocked
+                      ? AppTheme.accentGreen.withValues(alpha: 0.16)
+                      : AppTheme.surfaceDark,
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(
+                    color: isUnlocked
+                        ? AppTheme.accentGreen
+                        : Colors.orange.withValues(alpha: 0.7),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isUnlocked
-                        ? app.t('video_recorded')
-                        : app.t('record_live_video'),
-                    style: TextStyle(
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isUnlocked
+                          ? Icons.verified_rounded
+                          : Icons.videocam_rounded,
                       color: isUnlocked ? AppTheme.accentGreen : Colors.orange,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12.5,
+                      size: 18,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Text(
+                      isUnlocked
+                          ? app.t('video_recorded')
+                          : app.t('record_live_video'),
+                      style: TextStyle(
+                        color:
+                            isUnlocked ? AppTheme.accentGreen : Colors.orange,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          _buildLiveSosStatus(app),
-          _urgentBloodBanner(app),
-          const SizedBox(height: 14),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.08,
-            children: [
-              _quickCard(
-                title: app.t('blood_donation'),
-                badgeText: app.t('new_request_badge'),
-                icon: Icons.water_drop_rounded,
-                color: AppTheme.primaryRed,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const BloodScreen()),
-                ),
-              ),
-              _quickCard(
-                title: app.t('on_duty_pharmacy'),
-                badgeText: app.t('open_now_badge'),
-                icon: Icons.local_pharmacy_rounded,
-                color: AppTheme.accentGreen,
-                pillBadge: true,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ServicesScreen()),
-                ),
-              ),
-              _quickCard(
-                title: app.t('home_nurse'),
-                badgeText: app.t('request_service_badge'),
-                icon: Icons.medical_services_rounded,
-                color: Colors.cyanAccent,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ServicesScreen()),
-                ),
-              ),
-              _quickCard(
-                title: app.t('ai_assistant'),
-                badgeText: app.t('ai_quick_badge'),
-                icon: Icons.psychology_rounded,
-                color: AppTheme.accentBlue,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const AiSymptomCheckerScreen(),
+
+            _buildLiveSosStatus(app),
+            _urgentBloodBanner(app),
+            const SizedBox(height: 16),
+
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 1.15,
+              children: [
+                _bentoCard(
+                  title: app.t('blood_donation'),
+                  badgeText: app.t('new_request_badge'),
+                  icon: Icons.water_drop_rounded,
+                  color: AppTheme.primaryRed,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const BloodScreen()),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+                _bentoCard(
+                  title: app.t('on_duty_pharmacy'),
+                  badgeText: app.t('open_now_badge'),
+                  icon: Icons.local_pharmacy_rounded,
+                  color: AppTheme.accentGreen,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MedicineRequestScreen(),
+                    ),
+                  ),
+                ),
+                _bentoCard(
+                  title: app.t('home_nurse'),
+                  badgeText: app.t('request_service_badge'),
+                  icon: Icons.medical_services_rounded,
+                  color: Colors.cyanAccent,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const HomeNurseScreen(),
+                    ),
+                  ),
+                ),
+                _bentoCard(
+                  title: app.t('ai_assistant'),
+                  badgeText: app.t('ai_quick_badge'),
+                  icon: Icons.psychology_rounded,
+                  color: AppTheme.accentBlue,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AiSymptomCheckerScreen(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

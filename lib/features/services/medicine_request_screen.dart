@@ -7,7 +7,9 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/akre_constants.dart';
+import '../../core/services/request_status_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/request_status_badge.dart';
 
 class MedicineRequestScreen extends StatefulWidget {
   const MedicineRequestScreen({super.key});
@@ -97,6 +99,7 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('active_med_req_id', docRef.id);
+      await RequestStatusService.saveMyRequest('medicine_requests', docRef.id);
 
       if (mounted) {
         setState(() {
@@ -130,7 +133,6 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
 
   Widget _buildActiveTracker() {
     if (_activeRequestId == null) return const SizedBox.shrink();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return StreamBuilder<DocumentSnapshot>(
       stream: FirebaseFirestore.instance
@@ -143,258 +145,285 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
         }
         final data = snapshot.data!.data() as Map<String, dynamic>;
         final status = '${data['status'] ?? 'pending'}';
+        final phName =
+            '${data['acceptedByPharmacy'] ?? data['acceptedByName'] ?? 'سەیدەلیە'}';
+        final phPhone =
+            '${data['pharmacyPhone'] ?? data['acceptedByPhone'] ?? ''}';
+        final phAddress = '${data['pharmacyAddress'] ?? ''}';
+        final phPrice = '${data['pharmacyPrice'] ?? ''}';
+        final phNote = '${data['pharmacyNote'] ?? ''}';
+        final lat = (data['pharmacyLat'] as num?)?.toDouble();
+        final lng = (data['pharmacyLng'] as num?)?.toDouble();
 
-        if (status == 'accepted') {
-          final phName = '${data['acceptedByPharmacy'] ?? 'سەیدەلیە'}';
-          final phPhone = '${data['pharmacyPhone'] ?? ''}';
-          final phAddress = '${data['pharmacyAddress'] ?? ''}';
-          final phPrice = '${data['pharmacyPrice'] ?? ''}';
-          final phNote = '${data['pharmacyNote'] ?? ''}';
-          final lat = (data['pharmacyLat'] as num?)?.toDouble();
-          final lng = (data['pharmacyLng'] as num?)?.toDouble();
-
-          if (_notifiedAcceptedId != _activeRequestId) {
-            _notifiedAcceptedId = _activeRequestId;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'سەیدەلیەی ($phName) داواکارییەکەی قبوڵ کرد و لۆکەیشنەکەی نارد!',
-                  ),
-                  backgroundColor: Colors.green.shade700,
-                  behavior: SnackBarBehavior.floating,
+        if (status == 'accepted' && _notifiedAcceptedId != _activeRequestId) {
+          _notifiedAcceptedId = _activeRequestId;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'سەیدەلیەی ($phName) داواکارییەکەی قبوڵ کرد و قفڵی کرد!',
                 ),
-              );
-            });
-          }
+                backgroundColor: AppTheme.accentGreen,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          });
+        }
 
-          return Card(
-            color: isDark ? const Color(0xFF0F291E) : Colors.green.shade50,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: Colors.green.shade600, width: 1.5),
+        final accentColor = switch (status) {
+          'completed' => AppTheme.accentGreen,
+          'accepted' => AppTheme.accentBlue,
+          _ => Colors.orangeAccent,
+        };
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 18),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                accentColor.withValues(alpha: 0.14),
+                AppTheme.surfaceDark,
+              ],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
             ),
-            margin: const EdgeInsets.only(bottom: 18),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: accentColor.withValues(alpha: 0.5),
+              width: 1.2,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.check_circle_rounded,
-                        color: Colors.green.shade500,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'دەرمانەکەت دۆزرایەوە و لۆکەیشن نێردرا!',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: _clearActiveRequest,
-                      ),
-                    ],
-                  ),
-                  const Divider(),
-                  Text(
-                    'سەیدەلیە: $phName',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14.5,
+                  Expanded(
+                    child: RequestStatusBadge(
+                      status: status,
+                      acceptedByName:
+                          (status == 'accepted' || status == 'completed')
+                              ? phName
+                              : null,
                     ),
                   ),
-                  if (phAddress.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text('ناونیشان: $phAddress'),
-                    ),
-                  if (phPrice.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'نرخ: $phPrice',
-                        style: TextStyle(
-                          color: Colors.green.shade400,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  if (phNote.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text('تێبینیی سەیدەلیە: $phNote'),
-                    ),
-                  if (lat != null && lng != null) ...[
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: SizedBox(
-                        height: 165,
-                        child: Stack(
-                          children: [
-                            FlutterMap(
-                              options: MapOptions(
-                                initialCenter: LatLng(lat, lng),
-                                initialZoom: 15.5,
-                                interactionOptions: const InteractionOptions(
-                                  flags: InteractiveFlag.none,
-                                ),
-                              ),
-                              children: [
-                                TileLayer(
-                                  urlTemplate:
-                                      'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=ar',
-                                  userAgentPackageName:
-                                      'com.akre.hawarhatin_akre',
-                                ),
-                                MarkerLayer(
-                                  markers: [
-                                    Marker(
-                                      point: LatLng(lat, lng),
-                                      width: 44,
-                                      height: 44,
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: Colors.green.shade700,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white,
-                                            width: 2.5,
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          Icons.local_pharmacy_rounded,
-                                          color: Colors.white,
-                                          size: 22,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            Positioned.fill(
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () => _openPharmacyLocation(lat, lng),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              bottom: 8,
-                              left: 8,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.72),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.location_on_rounded,
-                                      color: Colors.greenAccent,
-                                      size: 14,
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'کرتە بکە بۆ ڕێنمایی ڕێگا',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      if (lat != null && lng != null)
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.secondaryBlue,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () => _openPharmacyLocation(lat, lng),
-                            icon: const Icon(Icons.directions_rounded),
-                            label: const Text('ڕێنمایی نەخشە'),
-                          ),
-                        ),
-                      if (phPhone.isNotEmpty) ...[
-                        if (lat != null && lng != null)
-                          const SizedBox(width: 8),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green.shade700,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () =>
-                                launchUrl(Uri(scheme: 'tel', path: phPhone)),
-                            icon: const Icon(Icons.call_rounded),
-                            label: const Text('پەیوەندی'),
-                          ),
-                        ),
-                      ],
-                    ],
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: _clearActiveRequest,
                   ),
                 ],
               ),
-            ),
-          );
-        }
-
-        return Card(
-          color: isDark ? const Color(0xFF2B1D0E) : Colors.orange.shade50,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: Colors.orange.shade700),
-          ),
-          margin: const EdgeInsets.only(bottom: 18),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
+              const SizedBox(height: 10),
+              RequestProgressSteps(status: status),
+              const SizedBox(height: 12),
+              Text(
+                'داواکاری: ${data['medicineName'] ?? ''}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: Colors.white,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'داواکاریی (${data['medicineName'] ?? ''}) بۆ سەیدەلییەکان نێردرا، چاوەڕێی وەڵامین...',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              if (status == 'pending') ...[
+                const SizedBox(height: 8),
+                const Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'بۆ سەیدەلییەکان نێردرا، چاوەڕێی وەرگرتنین...',
+                        style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                const Divider(height: 20),
+                Text(
+                  'سەیدەلیە: $phName',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: _clearActiveRequest,
+                if (phAddress.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'ناونیشان: $phAddress',
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                if (phPrice.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'نرخ: $phPrice',
+                      style: const TextStyle(
+                        color: AppTheme.accentGreen,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                if (phNote.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'تێبینیی سەیدەلیە: $phNote',
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                if (lat != null && lng != null) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      height: 160,
+                      child: Stack(
+                        children: [
+                          FlutterMap(
+                            options: MapOptions(
+                              initialCenter: LatLng(lat, lng),
+                              initialZoom: 15.5,
+                              interactionOptions: const InteractionOptions(
+                                flags: InteractiveFlag.none,
+                              ),
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate:
+                                    'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=ar',
+                                userAgentPackageName:
+                                    'com.akre.hawarhatin_akre',
+                              ),
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: LatLng(lat, lng),
+                                    width: 44,
+                                    height: 44,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.accentGreen,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white,
+                                          width: 2.5,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.local_pharmacy_rounded,
+                                        color: Colors.white,
+                                        size: 22,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          Positioned.fill(
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => _openPharmacyLocation(lat, lng),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 8,
+                            left: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.location_on_rounded,
+                                    color: Colors.greenAccent,
+                                    size: 14,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'کرتە بکە بۆ ڕێنمایی ڕێگا',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    if (lat != null && lng != null)
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.accentBlue,
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          onPressed: () => _openPharmacyLocation(lat, lng),
+                          icon: const Icon(Icons.directions_rounded, size: 18),
+                          label: const Text('ڕێنمایی نەخشە'),
+                        ),
+                      ),
+                    if (phPhone.isNotEmpty) ...[
+                      if (lat != null && lng != null) const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.accentGreen,
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          onPressed: () =>
+                              launchUrl(Uri(scheme: 'tel', path: phPhone)),
+                          icon: const Icon(Icons.call_rounded, size: 18),
+                          label: const Text('پەیوەندی'),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
+                if (status == 'accepted') ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.accentGreen,
+                      side: const BorderSide(color: AppTheme.accentGreen),
+                    ),
+                    onPressed: () => RequestStatusService.markCompleted(
+                      collection: 'medicine_requests',
+                      docId: _activeRequestId!,
+                    ),
+                    icon: const Icon(Icons.check_circle_rounded, size: 18),
+                    label: const Text('دەرمانەکەم وەرگرت (تەواوبوو)'),
+                  ),
+                ],
               ],
-            ),
+            ],
           ),
         );
       },
@@ -404,83 +433,117 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('داواکردنی دەرمان لە سەیدەلییەکان')),
+      appBar: AppBar(title: const Text('داواکردنی حەب و دەرمان')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           _buildActiveTracker(),
-          TextField(
-            controller: _medNameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'ناوی دەرمان',
-              border: OutlineInputBorder(),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceDark,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppTheme.cardBorder),
             ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _selectedArea,
-            decoration: const InputDecoration(
-              labelText: 'ناوچە لە ئاکرێ',
-              border: OutlineInputBorder(),
-            ),
-            items: AkreConstants.akreAreas
-                .map((a) => DropdownMenuItem(value: a, child: Text(a)))
-                .toList(),
-            onChanged: (v) => setState(
-              () => _selectedArea = v ?? AkreConstants.akreAreas.first,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _notesCtrl,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'تێبینی (ئارەزوومەندانە)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pickPhoto(ImageSource.camera),
-                  icon: const Icon(Icons.camera_alt_rounded),
-                  label: const Text('وێنەی ڕەچەتە'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _medNameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'ناوی حەب یان دەرمان',
+                    prefixIcon: Icon(Icons.medication_rounded),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pickPhoto(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library_rounded),
-                  label: const Text('لە گەلەری'),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedArea,
+                  decoration: const InputDecoration(
+                    labelText: 'ناوچە لە ئاکرێ',
+                    prefixIcon: Icon(Icons.location_on_rounded),
+                  ),
+                  items: AkreConstants.akreAreas
+                      .map((a) => DropdownMenuItem(value: a, child: Text(a)))
+                      .toList(),
+                  onChanged: (v) => setState(
+                    () => _selectedArea = v ?? AkreConstants.akreAreas.first,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          if (_imageBase64 != null) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.memory(
-                base64Decode(_imageBase64!),
-                height: 150,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green.shade700,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            onPressed: _sending ? null : _submitRequest,
-            icon: const Icon(Icons.send_rounded),
-            label: Text(
-              _sending ? 'دەنێردرێت...' : 'ناردن بۆ هەموو سەیدەلییەکان',
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _notesCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'تێبینی (ئارەزوومەندانە)',
+                    prefixIcon: Icon(Icons.notes_rounded),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _pickPhoto(ImageSource.camera),
+                        icon: const Icon(Icons.camera_alt_rounded, size: 18),
+                        label: const Text('وێنەی ڕەچەتە'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _pickPhoto(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library_rounded, size: 18),
+                        label: const Text('لە گەلەری'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_imageBase64 != null) ...[
+                  const SizedBox(height: 12),
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.memory(
+                          base64Decode(_imageBase64!),
+                          height: 150,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: Colors.black54,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(
+                              Icons.close,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                            onPressed: () =>
+                                setState(() => _imageBase64 = null),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentGreen,
+                  ),
+                  onPressed: _sending ? null : _submitRequest,
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: Text(
+                    _sending ? 'دەنێردرێت...' : 'ناردن بۆ هەموو سەیدەلییەکان',
+                  ),
+                ),
+              ],
             ),
           ),
         ],
