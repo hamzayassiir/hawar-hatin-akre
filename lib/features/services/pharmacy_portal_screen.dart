@@ -8,6 +8,19 @@ import 'package:geolocator/geolocator.dart';
 class PharmacyPortalScreen extends StatelessWidget {
   const PharmacyPortalScreen({super.key});
 
+  Future<bool> _isAuthorizedPharmacy(String uid) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('pharmacy_accounts')
+          .doc(uid)
+          .get()
+          .timeout(const Duration(seconds: 10));
+      return doc.exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
@@ -18,8 +31,58 @@ class PharmacyPortalScreen extends StatelessWidget {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        if (snapshot.data == null) return const _PharmacyLoginView();
-        return _PharmacyDashboardView(user: snapshot.data!);
+        final user = snapshot.data;
+        if (user == null) return const _PharmacyLoginView();
+
+        return FutureBuilder<bool>(
+          future: _isAuthorizedPharmacy(user.uid),
+          builder: (context, roleSnap) {
+            if (roleSnap.connectionState == ConnectionState.waiting) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (roleSnap.data != true) {
+              return Scaffold(
+                appBar: AppBar(title: const Text('پۆرتاڵی سەیدەلییەکان')),
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.lock_rounded,
+                          size: 64,
+                          color: Colors.red,
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'ئەم هەژمارە ڕێگەپێدراو نییە بۆ پۆرتاڵی سەیدەلییەکان.\nتەنها ئەو هەژمارانەی لەلایەن ئەدمینەوە دروست کراون دەتوانن بچنە ژوورەوە.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 15, height: 1.5),
+                        ),
+                        const SizedBox(height: 18),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red.shade700,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => FirebaseAuth.instance.signOut(),
+                          icon: const Icon(Icons.logout_rounded),
+                          label: const Text(
+                            'چوونەدەرەوە و چوونەژوورەوە بە هەژماری سەیدەلیە',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+            return _PharmacyDashboardView(user: user);
+          },
+        );
       },
     );
   }
@@ -57,23 +120,29 @@ class _PharmacyLoginViewState extends State<_PharmacyLoginView> {
       );
       final uid = cred.user?.uid;
       if (uid != null) {
-        final docRef = FirebaseFirestore.instance
+        final doc = await FirebaseFirestore.instance
             .collection('pharmacy_accounts')
-            .doc(uid);
-        final doc = await docRef.get();
+            .doc(uid)
+            .get()
+            .timeout(const Duration(seconds: 10));
         if (!doc.exists) {
-          await docRef.set({
-            'email': _emailCtrl.text.trim(),
-            'role': 'pharmacy',
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+          await FirebaseAuth.instance.signOut();
+          if (mounted) {
+            setState(() {
+              _error =
+                  'ئەم ئیمەیڵە وەک سەیدەلیە تۆمار نەکراوە؛ تکایە پەیوەندی بە ئەدمینەوە بکە.';
+            });
+          }
+          return;
         }
       }
-      try {
-        await FirebaseMessaging.instance.subscribeToTopic('pharmacies_akre');
-      } catch (_) {}
+      FirebaseMessaging.instance
+          .subscribeToTopic('pharmacies_akre')
+          .catchError((_) {});
     } on FirebaseAuthException catch (e) {
       setState(() => _error = 'ئیمەیڵ یان وشەی نهێنی هەڵەیە (${e.code})');
+    } catch (_) {
+      setState(() => _error = 'کێشەیەک لە پەیوەندی ڕوویدا؛ دووبارە هەوڵ بدەرەوە.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -102,6 +171,12 @@ class _PharmacyLoginViewState extends State<_PharmacyLoginView> {
                   'چوونەژوورەوەی تایبەت بە سەیدەلییەکانی ئاکرێ',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'هەژمار تەنها لەلایەن ئەدمینەوە دروست دەکرێت',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: Colors.grey),
                 ),
                 const SizedBox(height: 20),
                 TextField(
@@ -185,15 +260,16 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
   }
 
   Future<void> _loadProfile() async {
-    try {
-      await FirebaseMessaging.instance.subscribeToTopic('pharmacies_akre');
-    } catch (_) {}
+    FirebaseMessaging.instance
+        .subscribeToTopic('pharmacies_akre')
+        .catchError((_) {});
 
     try {
       final doc = await FirebaseFirestore.instance
           .collection('pharmacy_accounts')
           .doc(widget.user.uid)
-          .get();
+          .get()
+          .timeout(const Duration(seconds: 10));
       if (doc.exists && mounted) {
         final data = doc.data()!;
         setState(() {
@@ -204,6 +280,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
           _lng = (data['lng'] as num?)?.toDouble();
         });
       }
+    } catch (_) {
     } finally {
       if (mounted) setState(() => _loadingProfile = false);
     }
@@ -292,7 +369,6 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
   }
 
   Future<void> _acceptRequest(DocumentSnapshot doc) async {
-    // ئەگەر ناوی سەیدەلیە نەنووسرابوو ئاگاداری دەکاتەوە
     if (_nameCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -303,7 +379,6 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
       return;
     }
 
-    // ئەگەر لۆکەیشنی GPS هێشتا وەرنەگیرابوو، بە شێوەی خۆکار ڕاستەوخۆ وەریدەگرێت
     if (_lat == null || _lng == null) {
       final gotLocation = await _captureGps(silent: true);
       if (!gotLocation || _lat == null || _lng == null) return;
@@ -374,7 +449,8 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
     final mapsUrl =
         'https://www.google.com/maps/dir/?api=1&destination=$_lat,$_lng';
 
-    final accepted = await FirebaseFirestore.instance.runTransaction<bool>((tx) async {
+    final accepted =
+        await FirebaseFirestore.instance.runTransaction<bool>((tx) async {
       final fresh = await tx.get(doc.reference);
       final currentStatus = (fresh.data() as Map<String, dynamic>?)?['status'];
       if (currentStatus != 'pending') return false;
@@ -426,10 +502,9 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
             icon: const Icon(Icons.logout_rounded),
             tooltip: 'چوونەدەرەوە',
             onPressed: () async {
-              try {
-                await FirebaseMessaging.instance
-                    .unsubscribeFromTopic('pharmacies_akre');
-              } catch (_) {}
+              FirebaseMessaging.instance
+                  .unsubscribeFromTopic('pharmacies_akre')
+                  .catchError((_) {});
               await FirebaseAuth.instance.signOut();
             },
           ),

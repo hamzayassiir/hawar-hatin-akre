@@ -59,7 +59,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  Future<void> _saveMedicalId() async {
+  Future<void> _saveMedicalId(AppController app) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('med_name', _nameCtrl.text.trim());
     await prefs.setString('med_blood', _bloodType);
@@ -68,7 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('زانیاریی کارتی پزیشکی پاشەکەوت کرا ✓')),
+        SnackBar(content: Text(app.t('med_card_saved'))),
       );
     }
   }
@@ -85,6 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openLanguageSheet(AppController app) {
     showModalBottomSheet(
       context: context,
+      backgroundColor: AppTheme.surfaceDark,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -100,7 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.4),
+                  color: Colors.white24,
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -117,14 +118,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(
-                    color: selected ? AppTheme.primaryRed : Colors.transparent,
-                    width: 1.5,
+                    color: selected ? AppTheme.primaryRed : AppTheme.cardBorder,
+                    width: selected ? 1.5 : 1,
                   ),
                 ),
                 child: ListTile(
                   leading: Icon(
                     Icons.language_rounded,
-                    color: selected ? AppTheme.primaryRed : Colors.grey,
+                    color: selected ? AppTheme.primaryRed : Colors.white60,
                   ),
                   title: Text(
                     item.$2,
@@ -152,10 +153,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _openEditMedicalSheet() {
+  void _openEditMedicalSheet(AppController app) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: AppTheme.surfaceDark,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -172,20 +174,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'دەستکاریکردنی کارتی پزیشکیی بەپەلە',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Text(
+                  app.t('edit_med_card_title'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _nameCtrl,
-                  decoration: const InputDecoration(labelText: 'ناوی تەواو'),
+                  decoration: InputDecoration(
+                    labelText: app.t('full_name_label'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue:
                       _bloodTypes.contains(_bloodType) ? _bloodType : 'O+',
-                  decoration: const InputDecoration(labelText: 'گرووپی خوێن'),
+                  decoration: InputDecoration(
+                    labelText: app.t('blood_group_label'),
+                  ),
                   items: _bloodTypes
                       .map((b) => DropdownMenuItem(value: b, child: Text(b)))
                       .toList(),
@@ -196,26 +205,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 TextField(
                   controller: _allergiesCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'نەخۆشیی درێژخایەن یان هەستیاری بە دەرمان',
+                  decoration: InputDecoration(
+                    labelText: app.t('allergies_label'),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _icePhoneCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'ژمارەی کەسێکی نزیک بۆ کاتی بەپەلە (ICE)',
+                  decoration: InputDecoration(
+                    labelText: app.t('ice_contact_label'),
                   ),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
                   onPressed: () async {
-                    await _saveMedicalId();
+                    await _saveMedicalId(app);
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
                   icon: const Icon(Icons.save_rounded),
-                  label: const Text('پاشەکەوتکردن'),
+                  label: Text(app.t('save_btn')),
                 ),
               ],
             ),
@@ -225,23 +234,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _openSuggestionDialog() {
+  void _openSuggestionDialog(AppController app) {
     final noteCtrl = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('ناردنی پێشنیار یان سکاڵا'),
+        backgroundColor: AppTheme.surfaceDark,
+        title: Text(app.t('suggestion_dialog_title')),
         content: TextField(
           controller: noteCtrl,
           maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'پێشنیارەکەت بۆ باشترکردنی ئەپی هاوار هاتن بنووسە...',
+          decoration: InputDecoration(
+            hintText: app.t('suggestion_hint'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('پاشگەزبوونەوە'),
+            child: Text(app.t('cancel_btn')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -253,11 +263,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               if (ctx.mounted) {
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('سوپاس! پێشنیارەکەت نێردرا.')),
+                  SnackBar(content: Text(app.t('suggestion_sent'))),
                 );
               }
             },
-            child: const Text('ناردن'),
+            child: Text(app.t('send_btn')),
           ),
         ],
       ),
@@ -278,13 +288,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         leading: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.14),
+            color: color.withValues(alpha: 0.16),
             borderRadius: BorderRadius.circular(13),
           ),
           child: Icon(icon, color: color, size: 22),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(fontSize: 12, color: Colors.white60),
+        ),
         trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
         onTap: onTap,
       ),
@@ -292,21 +305,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildDeveloperCard(AppController app) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? const [Color(0xFF0F172A), Color(0xFF1E293B)]
-              : const [Color(0xFFF8FAFC), Color(0xFFEFF6FF)],
+        gradient: const LinearGradient(
+          colors: [Color(0xFF141F31), Color(0xFF1A2840)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: AppTheme.accentBlue.withValues(alpha: isDark ? 0.35 : 0.25),
+          color: AppTheme.accentBlue.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
@@ -314,7 +324,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Container(
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: AppTheme.accentBlue.withValues(alpha: 0.15),
+              color: AppTheme.accentBlue.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
@@ -330,7 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Text(
                   app.t('developed_by'),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -362,7 +372,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
-        // کارتی پزیشکیی VIP بە شێوەی Apple Wallet
         MedicalIdVipCard(
           name: _nameCtrl.text,
           bloodType: _bloodType,
@@ -377,18 +386,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               borderRadius: BorderRadius.circular(14),
             ),
           ),
-          onPressed: _openEditMedicalSheet,
+          onPressed: () => _openEditMedicalSheet(app),
           icon: const Icon(Icons.edit_rounded, size: 18),
-          label: const Text('دەستکاریکردنی زانیاریی کارتی پزیشکی'),
+          label: Text(app.t('edit_med_card_btn')),
         ),
-
         const SizedBox(height: 20),
-        const Text(
-          'ڕێکخستنەکان',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        Text(
+          app.t('settings_sec'),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
         ),
         const SizedBox(height: 8),
-
         Card(
           child: Column(
             children: [
@@ -406,7 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 subtitle: Text(
                   _languageLabel(app.language),
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
                 onTap: () => _openLanguageSheet(app),
@@ -417,13 +424,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Icons.vibration_rounded,
                   color: AppTheme.primaryRed,
                 ),
-                title: const Text(
-                  'ناردنی SOS بە ڕاوەشاندنی مۆبایل',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                title: Text(
+                  app.t('shake_sos_title'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
                 ),
-                subtitle: const Text(
-                  '٣ جار ڕاوەشاندنی بەهێز لە کاتی مەترسیدا',
-                  style: TextStyle(fontSize: 11.5),
+                subtitle: Text(
+                  app.t('shake_sos_sub'),
+                  style: const TextStyle(fontSize: 11.5, color: Colors.white60),
                 ),
                 value: _shakeSos,
                 onChanged: (v) async {
@@ -451,29 +461,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
-
         const SizedBox(height: 20),
-        const Text(
-          'پۆرتاڵە تایبەتەکان',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        Text(
+          app.t('special_portals_sec'),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
         ),
         const SizedBox(height: 8),
-
         _portalTile(
-          title: 'پۆرتاڵی سەیدەلییەکان',
-          subtitle: 'چوونەژوورەوە و وەڵامدانەوەی داواکاریی دەرمان',
+          title: app.t('pharmacy_portal'),
+          subtitle: app.t('pharmacy_portal_sub'),
           icon: Icons.local_pharmacy_rounded,
-          color: Colors.green.shade700,
+          color: AppTheme.accentGreen,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const PharmacyPortalScreen()),
           ),
         ),
         _portalTile(
-          title: 'پۆرتاڵی پەرستارانی ماڵەوە',
-          subtitle: 'بەڕێوەبردنی داواکاریی پەرستاری لە ئاکرێ',
+          title: app.t('nurse_portal'),
+          subtitle: app.t('nurse_portal_sub'),
           icon: Icons.medical_information_rounded,
-          color: Colors.teal.shade700,
+          color: Colors.tealAccent,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const NursePortalScreen()),
@@ -481,28 +489,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         _portalTile(
           title: app.t('admin_panel'),
-          subtitle: 'بەڕێوەبردنی گشتیی ئەپ، کلیلی AI و ڕاپۆرتەکان',
+          subtitle: app.t('admin_panel_sub'),
           icon: Icons.shield_rounded,
-          color: AppTheme.secondaryBlue,
+          color: AppTheme.accentBlue,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const AdminScreen()),
           ),
         ),
-
         const SizedBox(height: 14),
-        const Text(
-          'پەیوەندی و زانیاری',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        Text(
+          app.t('contact_info_sec'),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
         ),
         const SizedBox(height: 8),
-
         _portalTile(
-          title: 'ناردنی پێشنیار و سکاڵا',
-          subtitle: 'هاوکارمان بە لە باشترکردنی خزمەتگوزارییەکان',
+          title: app.t('send_suggestion_title'),
+          subtitle: app.t('send_suggestion_sub'),
           icon: Icons.feedback_rounded,
-          color: Colors.orange.shade700,
-          onTap: _openSuggestionDialog,
+          color: Colors.orangeAccent,
+          onTap: () => _openSuggestionDialog(app),
         ),
         _portalTile(
           title: app.t('about_app'),
@@ -514,8 +520,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             MaterialPageRoute(builder: (_) => const AboutScreen()),
           ),
         ),
-
-        // کارتی دروستکەری بەرنامەکە
         _buildDeveloperCard(app),
       ],
     );

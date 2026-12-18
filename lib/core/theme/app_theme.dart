@@ -1,122 +1,66 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  static const Color primaryRed = Color(0xFFE11D48);
-  static const Color darkRed = Color(0xFF9F1239);
-  static const Color secondaryBlue = Color(0xFF0F172A);
-  static const Color accentBlue = Color(0xFF2563EB);
+  static const Color primaryRed = Color(0xFFE53935);
+  static const Color darkRed = Color(0xFFB71C1C);
+  static const Color secondaryBlue = Color(0xFF2196F3);
+  static const Color accentGreen = Color(0xFF10B981);
+  static const Color accentBlue = Color(0xFF2196F3);
 
-  static String? get _fontFamily => GoogleFonts.vazirmatn().fontFamily;
-
-  static ThemeData get lightTheme {
-    final base = ThemeData.light(useMaterial3: true);
-    return base.copyWith(
-      scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primaryRed,
-        primary: primaryRed,
-        secondary: accentBlue,
-        surface: Colors.white,
-        brightness: Brightness.light,
-      ),
-      textTheme: base.textTheme.apply(
-        fontFamily: _fontFamily,
-        bodyColor: const Color(0xFF0F172A),
-        displayColor: const Color(0xFF0F172A),
-      ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFFF8FAFC),
-        foregroundColor: const Color(0xFF0F172A),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontFamily: _fontFamily,
-          fontSize: 19,
-          fontWeight: FontWeight.w800,
-          color: const Color(0xFF0F172A),
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: primaryRed,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: TextStyle(
-            fontFamily: _fontFamily,
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-          ),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: primaryRed, width: 1.5),
-        ),
-      ),
-    );
-  }
+  // ڕەنگە تاریکە مۆدێرنەکان (وەک وێنەکە)
+  static const Color bgDark = Color(0xFF0B1320);
+  static const Color surfaceDark = Color(0xFF141F31);
+  static const Color cardBorder = Color(0xFF23334D);
 
   static ThemeData get darkTheme {
-    final base = ThemeData.dark(useMaterial3: true);
-    return base.copyWith(
-      scaffoldBackgroundColor: const Color(0xFF0B1120),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primaryRed,
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: bgDark,
+      primaryColor: primaryRed,
+      colorScheme: const ColorScheme.dark(
         primary: primaryRed,
-        secondary: const Color(0xFF38BDF8),
-        surface: const Color(0xFF1E293B),
-        brightness: Brightness.dark,
+        secondary: secondaryBlue,
+        surface: surfaceDark,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: Colors.white,
       ),
-      textTheme: base.textTheme.apply(
-        fontFamily: _fontFamily,
-        bodyColor: const Color(0xFFF1F5F9),
-        displayColor: const Color(0xFFF8FAFC),
-      ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFF0B1120),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: bgDark,
         foregroundColor: Colors.white,
         elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
+        centerTitle: true,
         titleTextStyle: TextStyle(
-          fontFamily: _fontFamily,
-          fontSize: 19,
-          fontWeight: FontWeight.w800,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
           color: Colors.white,
         ),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF1E293B),
+        color: surfaceDark,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFF334155), width: 1),
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: cardBorder, width: 1),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF0F1929),
+        labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
+        hintStyle: const TextStyle(color: Color(0xFF64748B)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: cardBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: cardBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: secondaryBlue, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -124,34 +68,33 @@ class AppTheme {
           backgroundColor: primaryRed,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: TextStyle(
-            fontFamily: _fontFamily,
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
+          textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: cardBorder),
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF1E293B),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF334155)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF334155)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: primaryRed, width: 1.5),
-        ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: Color(0xFF0E1726),
+        selectedItemColor: primaryRed,
+        unselectedItemColor: Color(0xFF64748B),
+        type: BottomNavigationBarType.fixed,
       ),
+      dividerColor: cardBorder,
     );
   }
+
+  // ئەگەر لە main.dart ناوی lightTheme بەکارهاتبێت، هەمان ستایل دەداتەوە تا هەڵە نەدات
+  static ThemeData get lightTheme => darkTheme;
 }

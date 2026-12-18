@@ -43,14 +43,18 @@ class ServicesScreen extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             title,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 15.5,
+              color: Colors.white,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _aiHubCard(BuildContext context) {
+  Widget _aiHubCard(BuildContext context, AppController app) {
     Widget aiChip({
       required String title,
       required IconData icon,
@@ -66,16 +70,16 @@ class ServicesScreen extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.07),
+            color: AppTheme.bgDark.withValues(alpha: 0.65),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            border: Border.all(color: AppTheme.cardBorder),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: glow.withValues(alpha: 0.22),
+                  color: glow.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(icon, color: glow, size: 18),
@@ -103,18 +107,12 @@ class ServicesScreen extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF1E1B4B)],
+          colors: [Color(0xFF141F31), Color(0xFF1A1B3A)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1E1B4B).withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,21 +132,24 @@ class ServicesScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'ناوەندی زیرەکیی دەستکرد (AI)',
-                      style: TextStyle(
+                      app.t('ai_hub_title'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
                       ),
                     ),
                     Text(
-                      'شیکردنەوەی خێرای دەرمان، تەحلیل و فریاگوزاری',
-                      style: TextStyle(color: Colors.white60, fontSize: 11.5),
+                      app.t('ai_hub_sub'),
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                 ),
@@ -165,25 +166,25 @@ class ServicesScreen extends StatelessWidget {
             childAspectRatio: 2.35,
             children: [
               aiChip(
-                title: 'یاریدەدەری فریاگوزاری',
+                title: app.t('ai_first_aid'),
                 icon: Icons.smart_toy_rounded,
                 glow: const Color(0xFFC084FC),
                 page: const AiFirstAidScreen(),
               ),
               aiChip(
-                title: 'پشکنەری نیشانەکان',
+                title: app.t('ai_symptom'),
                 icon: Icons.sick_rounded,
                 glow: const Color(0xFFFB7185),
                 page: const AiSymptomCheckerScreen(),
               ),
               aiChip(
-                title: 'خوێندنەوەی دەرمان',
+                title: app.t('ai_med_scan'),
                 icon: Icons.document_scanner_rounded,
                 glow: const Color(0xFF38BDF8),
                 page: const AiMedicineScannerScreen(),
               ),
               aiChip(
-                title: 'خوێندنەوەی تەحلیل',
+                title: app.t('ai_lab_read'),
                 icon: Icons.biotech_rounded,
                 glow: const Color(0xFF34D399),
                 page: const AiLabReaderScreen(),
@@ -203,7 +204,6 @@ class ServicesScreen extends StatelessWidget {
     required Color color,
     required Widget page,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: () => Navigator.push(
@@ -213,11 +213,9 @@ class ServicesScreen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: AppTheme.surfaceDark,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-          ),
+          border: Border.all(color: AppTheme.cardBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,7 +224,7 @@ class ServicesScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
+                color: color.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(13),
               ),
               child: Icon(icon, color: color, size: 22),
@@ -242,13 +240,14 @@ class ServicesScreen extends StatelessWidget {
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13.5,
+                    color: Colors.white,
                   ),
                 ),
                 Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  style: const TextStyle(fontSize: 11, color: Colors.white60),
                 ),
               ],
             ),
@@ -258,13 +257,14 @@ class ServicesScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openAddUrgentHelpSheet(BuildContext context) async {
+  Future<void> _openAddUrgentHelpSheet(
+    BuildContext context,
+    AppController app,
+  ) async {
     final waitSec = await AntiSpamService.remainingCooldownSeconds('urgent_help');
     if (waitSec > 0 && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تکایە $waitSec چرکەی تر چاوەڕێ بکە پێش پۆستێکی نوێ.'),
-        ),
+        SnackBar(content: Text('${app.t('wait_seconds')} ($waitSec s)')),
       );
       return;
     }
@@ -282,6 +282,7 @@ class ServicesScreen extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: AppTheme.surfaceDark,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -298,14 +299,19 @@ class ServicesScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'تۆمارکردنی ونبوو یان پێویستیی بەپەلە',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Text(
+                  app.t('add_urgent_help'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: selectedType,
-                  decoration: const InputDecoration(labelText: 'جۆری حاڵەت'),
+                  decoration: InputDecoration(
+                    labelText: app.t('urgent_type_label'),
+                  ),
                   items: types
                       .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                       .toList(),
@@ -315,22 +321,24 @@ class ServicesScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'سەردێڕ (بۆ نموونە: کەسێکی بەتەمەن ونبووە)',
+                  decoration: InputDecoration(
+                    labelText: app.t('urgent_title_label'),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: descCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'وردەکاری و زانیاری زیاتر',
+                  decoration: InputDecoration(
+                    labelText: app.t('urgent_desc_label'),
                   ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: selectedArea,
-                  decoration: const InputDecoration(labelText: 'ناوچە لە ئاکرێ'),
+                  decoration: InputDecoration(
+                    labelText: app.t('akre_area_label'),
+                  ),
                   items: AkreConstants.akreAreas
                       .map((a) => DropdownMenuItem(value: a, child: Text(a)))
                       .toList(),
@@ -342,8 +350,8 @@ class ServicesScreen extends StatelessWidget {
                 TextField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'ژمارەی مۆبایل بۆ پەیوەندی',
+                  decoration: InputDecoration(
+                    labelText: app.t('phone_label'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -363,8 +371,8 @@ class ServicesScreen extends StatelessWidget {
                   icon: const Icon(Icons.photo_library_rounded),
                   label: Text(
                     base64Image == null
-                        ? 'هەڵبژاردنی وێنە (ئارەزوومەندانە)'
-                        : 'وێنەکە هەڵبژێردرا ✓',
+                        ? app.t('choose_image')
+                        : app.t('image_selected'),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -389,7 +397,7 @@ class ServicesScreen extends StatelessWidget {
                     await AntiSpamService.markPosted('urgent_help');
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
-                  child: const Text('بڵاوکردنەوە'),
+                  child: Text(app.t('publish_btn')),
                 ),
               ],
             ),
@@ -412,6 +420,7 @@ class ServicesScreen extends StatelessWidget {
             tabAlignment: TabAlignment.start,
             dividerColor: Colors.transparent,
             labelColor: AppTheme.primaryRed,
+            unselectedLabelColor: Colors.white60,
             indicatorColor: AppTheme.primaryRed,
             labelStyle: const TextStyle(fontWeight: FontWeight.bold),
             tabs: [
@@ -424,11 +433,10 @@ class ServicesScreen extends StatelessWidget {
           Expanded(
             child: TabBarView(
               children: [
-                // ١. پەڕەی سەرەکیی خزمەتگوزارییەکان بە دیزاینی مۆدێرن
+                // ١. پەڕەی سەرەکیی خزمەتگوزارییەکان
                 ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    // کارتی داواکردنی دەرمان
                     InkWell(
                       borderRadius: BorderRadius.circular(22),
                       onTap: () => Navigator.push(
@@ -440,17 +448,14 @@ class ServicesScreen extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.green.shade700,
-                              Colors.teal.shade600,
-                            ],
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF059669), Color(0xFF0D9488)],
                           ),
                           borderRadius: BorderRadius.circular(22),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            CircleAvatar(
+                            const CircleAvatar(
                               radius: 24,
                               backgroundColor: Colors.white24,
                               child: Icon(
@@ -459,23 +464,23 @@ class ServicesScreen extends StatelessWidget {
                                 size: 26,
                               ),
                             ),
-                            SizedBox(width: 14),
+                            const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'داواکردنی دەرمان لە سەیدەلییەکان',
-                                    style: TextStyle(
+                                    app.t('order_med_title'),
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 15,
                                     ),
                                   ),
-                                  SizedBox(height: 2),
+                                  const SizedBox(height: 2),
                                   Text(
-                                    'ناوی دەرمان یان ڕەچەتە بنێرە و نرخ و لۆکەیشن وەربگرە',
-                                    style: TextStyle(
+                                    app.t('order_med_sub'),
+                                    style: const TextStyle(
                                       color: Colors.white70,
                                       fontSize: 11.5,
                                     ),
@@ -483,7 +488,7 @@ class ServicesScreen extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            Icon(
+                            const Icon(
                               Icons.arrow_forward_ios_rounded,
                               color: Colors.white,
                               size: 16,
@@ -494,12 +499,10 @@ class ServicesScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
 
-                    // ناوەندی زیرەکیی دەستکرد (AI Hub)
-                    _aiHubCard(context),
+                    _aiHubCard(context, app),
 
-                    // بەشی تەندروستی
                     _sectionHeader(
-                      'خزمەتگوزاریی تەندروستی',
+                      app.t('health_services_sec'),
                       Icons.local_hospital_rounded,
                     ),
                     GridView.count(
@@ -512,42 +515,41 @@ class ServicesScreen extends StatelessWidget {
                       children: [
                         _modernBentoCard(
                           context: context,
-                          title: 'پەرستاری ماڵەوە',
-                          subtitle: 'دەرزی و چارەسەر لە ماڵ',
+                          title: app.t('home_nurse'),
+                          subtitle: app.t('home_nurse_sub'),
                           icon: Icons.medical_information_rounded,
-                          color: Colors.teal.shade600,
+                          color: AppTheme.accentGreen,
                           page: const HomeNurseScreen(),
                         ),
                         _modernBentoCard(
                           context: context,
-                          title: 'پزیشک و تاقیگە',
-                          subtitle: 'ڕێبەری پزیشکانی ئاکرێ',
+                          title: app.t('doctors_labs'),
+                          subtitle: app.t('doctors_labs_sub'),
                           icon: Icons.local_hospital_rounded,
                           color: AppTheme.accentBlue,
                           page: const DoctorsDirectoryScreen(),
                         ),
                         _modernBentoCard(
                           context: context,
-                          title: 'بانکی ئۆکسجین',
-                          subtitle: 'ئامێر و بوتڵی بەردەست',
+                          title: app.t('oxygen_bank'),
+                          subtitle: app.t('oxygen_bank_sub'),
                           icon: Icons.air_rounded,
-                          color: Colors.indigo.shade500,
+                          color: Colors.indigoAccent,
                           page: const OxygenBankScreen(),
                         ),
                         _modernBentoCard(
                           context: context,
-                          title: 'بیرخەرەوەی دەرمان',
-                          subtitle: 'زەنگی کاتی خواردن',
+                          title: app.t('med_reminder'),
+                          subtitle: app.t('med_reminder_sub'),
                           icon: Icons.alarm_rounded,
-                          color: Colors.orange.shade700,
+                          color: Colors.orangeAccent,
                           page: const MedicineReminderScreen(),
                         ),
                       ],
                     ),
 
-                    // بەشی فریاکەوتن و کۆمەڵگە
                     _sectionHeader(
-                      'فریاکەوتن و کۆمەڵگە',
+                      app.t('emergency_comm_sec'),
                       Icons.volunteer_activism_rounded,
                     ),
                     GridView.count(
@@ -560,7 +562,7 @@ class ServicesScreen extends StatelessWidget {
                       children: [
                         _modernBentoCard(
                           context: context,
-                          title: 'گرووپە دەگمەنەکان',
+                          title: app.t('rare_blood'),
                           subtitle: 'O-, AB-, B-, A-',
                           icon: Icons.bloodtype_rounded,
                           color: AppTheme.primaryRed,
@@ -568,49 +570,49 @@ class ServicesScreen extends StatelessWidget {
                         ),
                         _modernBentoCard(
                           context: context,
-                          title: 'پاڵەوانانی خوێن',
-                          subtitle: 'لیستی ڕێزلێنانی ئاکرێ',
+                          title: app.t('blood_heroes'),
+                          subtitle: app.t('blood_heroes_sub'),
                           icon: Icons.emoji_events_rounded,
-                          color: Colors.amber.shade700,
+                          color: Colors.amber,
                           page: const BloodHeroesScreen(),
                         ),
                         _modernBentoCard(
                           context: context,
-                          title: 'فیکە و بوومەلەرزە',
-                          subtitle: 'بێ ئینتەرنێت کاردەکات',
+                          title: app.t('whistle_quake'),
+                          subtitle: app.t('whistle_quake_sub'),
                           icon: Icons.campaign_rounded,
-                          color: Colors.red.shade700,
+                          color: Colors.redAccent,
                           page: const EmergencyWhistleScreen(),
                         ),
                         _modernBentoCard(
                           context: context,
-                          title: 'پەیوەندیی خەیاڵی',
-                          subtitle: 'بۆ سەلامەتیی شەوانە',
+                          title: app.t('fake_call'),
+                          subtitle: app.t('fake_call_sub'),
                           icon: Icons.phone_in_talk_rounded,
-                          color: Colors.green.shade700,
+                          color: AppTheme.accentGreen,
                           page: const FakeCallScreen(),
                         ),
                         _modernBentoCard(
                           context: context,
-                          title: 'بەڵگەنامەی ونبوو',
-                          subtitle: 'کارتی نیشتمانی و مۆڵەت',
+                          title: app.t('lost_docs'),
+                          subtitle: app.t('lost_docs_sub'),
                           icon: Icons.badge_rounded,
-                          color: Colors.deepOrange.shade600,
+                          color: Colors.deepOrangeAccent,
                           page: const LostFoundScreen(),
                         ),
                         _modernBentoCard(
                           context: context,
-                          title: 'کەمپینی خێرخوازی',
-                          subtitle: 'هاوکاریی نەخۆش و هەژاران',
+                          title: app.t('charity'),
+                          subtitle: app.t('charity_sub'),
                           icon: Icons.volunteer_activism_rounded,
-                          color: Colors.pink.shade600,
+                          color: Colors.pinkAccent,
                           page: const CharityCampaignsScreen(),
                         ),
                       ],
                     ),
 
                     _sectionHeader(
-                      'دەرمانخانە ئێشکگر و تۆمارکراوەکان',
+                      app.t('on_duty_pharms_sec'),
                       Icons.local_pharmacy_rounded,
                     ),
                     StreamBuilder<QuerySnapshot>(
@@ -640,10 +642,10 @@ class ServicesScreen extends StatelessWidget {
                         });
 
                         if (docs.isEmpty) {
-                          return const Center(
+                          return Center(
                             child: Padding(
-                              padding: EdgeInsets.all(20),
-                              child: Text('هێشتا هیچ دەرمانخانەیەک زیاد نەکراوە.'),
+                              padding: const EdgeInsets.all(20),
+                              child: Text(app.t('no_pharms_yet')),
                             ),
                           );
                         }
@@ -657,8 +659,8 @@ class ServicesScreen extends StatelessWidget {
                                 contentPadding: const EdgeInsets.all(14),
                                 leading: CircleAvatar(
                                   backgroundColor: isOnDuty
-                                      ? Colors.green.shade700
-                                      : Colors.grey.shade400,
+                                      ? AppTheme.accentGreen
+                                      : Colors.blueGrey,
                                   child: const Icon(
                                     Icons.local_pharmacy_rounded,
                                     color: Colors.white,
@@ -681,18 +683,22 @@ class ServicesScreen extends StatelessWidget {
                                       ),
                                       decoration: BoxDecoration(
                                         color: isOnDuty
-                                            ? Colors.green.withValues(alpha: 0.15)
-                                            : Colors.grey.withValues(alpha: 0.15),
+                                            ? AppTheme.accentGreen
+                                                .withValues(alpha: 0.16)
+                                            : Colors.grey
+                                                .withValues(alpha: 0.16),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
-                                        isOnDuty ? 'ئێشکگرە' : 'ئاسایی',
+                                        isOnDuty
+                                            ? app.t('on_duty_tag')
+                                            : app.t('normal_tag'),
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
                                           color: isOnDuty
-                                              ? Colors.green.shade700
-                                              : Colors.grey,
+                                              ? AppTheme.accentGreen
+                                              : Colors.white60,
                                         ),
                                       ),
                                     ),
@@ -703,7 +709,7 @@ class ServicesScreen extends StatelessWidget {
                                 ),
                                 trailing: IconButton.filled(
                                   style: IconButton.styleFrom(
-                                    backgroundColor: Colors.green.shade700,
+                                    backgroundColor: AppTheme.accentGreen,
                                     foregroundColor: Colors.white,
                                   ),
                                   icon: const Icon(Icons.call_rounded),
@@ -724,34 +730,34 @@ class ServicesScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   children: [
                     _emergencyTile(
-                      'فریاکەوتنی خێرا (ئەمبوڵانس)',
+                      app.t('emg_ambulance'),
                       '122',
                       Icons.medical_services_rounded,
                       AppTheme.primaryRed,
                     ),
                     _emergencyTile(
-                      'پۆلیسی فریاکەوتن',
+                      app.t('emg_police'),
                       '104',
                       Icons.local_police_rounded,
                       AppTheme.accentBlue,
                     ),
                     _emergencyTile(
-                      'بەرگریی شارستانی و ئاگرکوژێنەوە',
+                      app.t('emg_fire'),
                       '115',
                       Icons.local_fire_department_rounded,
-                      Colors.orange.shade800,
+                      Colors.orange.shade700,
                     ),
                     _emergencyTile(
-                      'پۆلیسی هاتووچۆ',
+                      app.t('emg_traffic'),
                       '188',
                       Icons.traffic_rounded,
-                      Colors.indigo,
+                      Colors.indigoAccent,
                     ),
                     _emergencyTile(
-                      'نەخۆشخانەی فریاکەوتنی گوڵان - ئاکرێ',
+                      app.t('emg_golan'),
                       '122',
                       Icons.local_hospital_rounded,
-                      Colors.teal.shade700,
+                      AppTheme.accentGreen,
                     ),
                   ],
                 ),
@@ -767,9 +773,10 @@ class ServicesScreen extends StatelessWidget {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.accentBlue,
                           ),
-                          onPressed: () => _openAddUrgentHelpSheet(context),
+                          onPressed: () =>
+                              _openAddUrgentHelpSheet(context, app),
                           icon: const Icon(Icons.add_alert_rounded),
-                          label: const Text('تۆمارکردنی ونبوو یان پێویستیی بەپەلە'),
+                          label: Text(app.t('add_urgent_help')),
                         ),
                       ),
                     ),
@@ -789,10 +796,8 @@ class ServicesScreen extends StatelessWidget {
                           }
                           final docs = snapshot.data?.docs ?? [];
                           if (docs.isEmpty) {
-                            return const Center(
-                              child: Text(
-                                'هیچ حاڵەتێکی ونبوون یان هاوکاری چالاک نییە.',
-                              ),
+                            return Center(
+                              child: Text(app.t('no_urgent_help')),
                             );
                           }
                           return ListView.builder(
@@ -801,7 +806,7 @@ class ServicesScreen extends StatelessWidget {
                             itemBuilder: (context, index) {
                               final doc = docs[index];
                               final data = doc.data() as Map;
-                              final type = '${data['type'] ?? 'هاوکاری'}';
+                              final type = '${data['type'] ?? ''}';
                               final isMissing = type == 'ونبوو';
                               final imgB64 = data['imageBase64'] as String?;
 
@@ -860,16 +865,16 @@ class ServicesScreen extends StatelessWidget {
                                               '${data['area'] ?? ''}',
                                               style: const TextStyle(
                                                 fontSize: 12,
-                                                color: Colors.grey,
+                                                color: Colors.white60,
                                               ),
                                             ),
                                           ),
                                           IconButton(
-                                            tooltip: 'ڕاپۆرتکردن',
+                                            tooltip: app.t('report_post'),
                                             icon: const Icon(
                                               Icons.flag_outlined,
                                               size: 18,
-                                              color: Colors.grey,
+                                              color: Colors.white60,
                                             ),
                                             onPressed: () =>
                                                 AntiSpamService.openReportDialog(
@@ -904,10 +909,10 @@ class ServicesScreen extends StatelessWidget {
                                               SharePlus.instance.share(
                                                 ShareParams(
                                                   text:
-                                                      '📢 ${data['type'] ?? 'هاوکاریی بەپەلە'} (هاوار هاتن - ئاکرێ)\n'
+                                                      '📢 ${data['type'] ?? ''} (${app.t('app_title')})\n'
                                                       '${data['title'] ?? ''}\n'
                                                       '${data['description'] ?? ''}\n'
-                                                      'ناوچە: ${data['area'] ?? ''} | پەیوەندی: ${data['phone'] ?? ''}',
+                                                      '${data['area'] ?? ''} | ${data['phone'] ?? ''}',
                                                 ),
                                               );
                                             },
@@ -915,13 +920,13 @@ class ServicesScreen extends StatelessWidget {
                                               Icons.share_rounded,
                                               size: 18,
                                             ),
-                                            label: const Text('شێرکردن'),
+                                            label: Text(app.t('share_btn')),
                                           ),
                                           const SizedBox(width: 8),
                                           ElevatedButton.icon(
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor:
-                                                  Colors.green.shade700,
+                                                  AppTheme.accentGreen,
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                 horizontal: 14,
@@ -955,44 +960,40 @@ class ServicesScreen extends StatelessWidget {
                 // ٤. فریاگوزاریی سەرەتایی
                 ListView(
                   padding: const EdgeInsets.all(16),
-                  children: const [
+                  children: [
                     _FirstAidCard(
-                      title: 'خوێنبەربوونی زۆر',
+                      title: app.t('fa_bleeding'),
                       icon: Icons.bloodtype_rounded,
                       steps: [
-                        'بە پەڕۆیەکی پاک پەستانی ڕاستەوخۆ بخەرە سەر برینەکە بۆ ١٠-١٥ خولەک.',
-                        'ئەگەر لە دەست یان قاچ بوو لە ئاستی دڵ بەرزی بکەرەوە و پەیوەندی بە ١٢٢ بکە.',
+                        app.t('fa_bleeding_1'),
+                        app.t('fa_bleeding_2'),
                       ],
                     ),
                     _FirstAidCard(
-                      title: 'سووتان',
+                      title: app.t('fa_burn'),
                       icon: Icons.local_fire_department_rounded,
                       steps: [
-                        'بۆ ١٥-٢٠ خولەک بیخەرە ژێر ئاوی ساردی ئاسایی (بەفر و هەویری ددان بەکارمەهێنە).',
-                        'بە گازێکی پاک دایپۆشە و بڵقەکان مەتەقێنە.',
+                        app.t('fa_burn_1'),
+                        app.t('fa_burn_2'),
                       ],
                     ),
                     _FirstAidCard(
-                      title: 'بێهۆشبوون و بورانەوە',
+                      title: app.t('fa_faint'),
                       icon: Icons.monitor_heart_rounded,
                       steps: [
-                        'کەسەکە لەسەر پشت ڕاکشێنە و قاچەکانی کەمێک بەرز بکەرەوە.',
-                        'هیچ ئاو و خواردنێک مەکەرە دەمی تا بە تەواوی هۆشی دێتەوە.',
+                        app.t('fa_faint_1'),
+                        app.t('fa_faint_2'),
                       ],
                     ),
                     _FirstAidCard(
-                      title: 'خنکان بە خواردن',
+                      title: app.t('fa_choke'),
                       icon: Icons.air_rounded,
-                      steps: [
-                        '٥ لێدانی توند لە نێوان هەردوو شانی پشتی بدە، پاشان لە پشتەوە ٥ جار پەستان لەسەر ناوکی بکە.',
-                      ],
+                      steps: [app.t('fa_choke_1')],
                     ),
                     _FirstAidCard(
-                      title: 'پێوەدانی دووپشک یان مار',
+                      title: app.t('fa_bite'),
                       icon: Icons.warning_amber_rounded,
-                      steps: [
-                        'مەهێڵە کەسەکە بجووڵێت، شوێنەکە مەبڕە و مەیمژە؛ خێرا بیگەیەنە نەخۆشخانەی گوڵان.',
-                      ],
+                      steps: [app.t('fa_bite_1')],
                     ),
                   ],
                 ),

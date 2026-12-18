@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
@@ -353,19 +354,23 @@ class _AdminDashboardView extends StatelessWidget {
     );
   }
 
-  void _openAddRoadsideSheet(BuildContext context) {
+  void _openAddDoctorSheet(BuildContext context) {
     final nameCtrl = TextEditingController();
+    final hoursCtrl = TextEditingController(text: '٤ی ئێوارە تا ٩ی شەو');
     final phoneCtrl = TextEditingController();
-    String selectedArea = AkreConstants.akreAreas.first;
-    String selectedType = 'کرێن / ڕاکێشانی ئۆتۆمبێل';
-    bool isAvailable = true;
-
-    const serviceTypes = [
-      'کرێن / ڕاکێشانی ئۆتۆمبێل',
-      'پەنچەرچی گەڕۆک',
-      'کارەبایی و پاتری گەڕۆک',
-      'گەیاندنی سووتەمەنی',
+    final addressCtrl = TextEditingController();
+    const specialties = [
+      'هەناو',
+      'منداڵان',
+      'ژنان و منداڵبوون',
+      'ددان',
+      'چاو',
+      'ئێسک و شکاوی',
+      'تاقیگە',
+      'سۆنەر و تیشک',
     ];
+    String specialty = specialties.first;
+    String area = AkreConstants.akreAreas.first;
 
     showModalBottomSheet(
       context: context,
@@ -387,74 +392,85 @@ class _AdminDashboardView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'زیادکردنی کرێن یان خزمەتگوزاری ڕێگاوبان',
+                  'زیادکردنی پزیشک، تاقیگە یان سۆنەر',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: nameCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'ناوی شۆفێر یان خزمەتگوزاری',
+                    labelText: 'ناوی پزیشک یان سەنتەر',
                     border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
-                  initialValue: selectedType,
+                  initialValue: specialty,
                   decoration: const InputDecoration(
-                    labelText: 'جۆری خزمەتگوزاری',
+                    labelText: 'پسپۆڕی',
                     border: OutlineInputBorder(),
                   ),
-                  items: serviceTypes
-                      .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                  items: specialties
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                       .toList(),
                   onChanged: (v) =>
-                      setModalState(() => selectedType = v ?? serviceTypes[0]),
+                      setModalState(() => specialty = v ?? specialties.first),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
-                  initialValue: selectedArea,
+                  initialValue: area,
                   decoration: const InputDecoration(
-                    labelText: 'ناوچە',
+                    labelText: 'ناوچە لە ئاکرێ',
                     border: OutlineInputBorder(),
                   ),
                   items: AkreConstants.akreAreas
                       .map((a) => DropdownMenuItem(value: a, child: Text(a)))
                       .toList(),
                   onChanged: (v) => setModalState(
-                    () => selectedArea = v ?? AkreConstants.akreAreas.first,
+                    () => area = v ?? AkreConstants.akreAreas.first,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: addressCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'ناونیشانی نۆرینگە',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: hoursCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'کاتی دەوام',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 TextField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                    labelText: 'ژمارەی مۆبایل',
+                    labelText: 'ژمارەی نۆرەگرتن',
                     border: OutlineInputBorder(),
                   ),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('ئێستا بەردەستە'),
-                  value: isAvailable,
-                  onChanged: (v) => setModalState(() => isAvailable = v),
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 ElevatedButton(
                   onPressed: () async {
                     if (nameCtrl.text.trim().isEmpty ||
                         phoneCtrl.text.trim().isEmpty) {
                       return;
                     }
-                    await FirebaseFirestore.instance
-                        .collection('roadside_services')
-                        .add({
+                    await FirebaseFirestore.instance.collection('doctors').add({
                       'name': nameCtrl.text.trim(),
-                      'serviceType': selectedType,
-                      'area': selectedArea,
+                      'specialty': specialty,
+                      'area': area,
+                      'address': addressCtrl.text.trim(),
+                      'hours': hoursCtrl.text.trim(),
                       'phone': phoneCtrl.text.trim(),
-                      'isAvailable': isAvailable,
+                      'ratingSum': 0,
+                      'ratingCount': 0,
                       'createdAt': FieldValue.serverTimestamp(),
                     });
                     if (ctx.mounted) Navigator.pop(ctx);
@@ -474,7 +490,7 @@ class _AdminDashboardView extends StatelessWidget {
     final app = context.watch<AppController>();
 
     return DefaultTabController(
-      length: 14,
+      length: 15,
       child: Scaffold(
         appBar: AppBar(
           title: Text(app.t('admin_panel')),
@@ -498,7 +514,6 @@ class _AdminDashboardView extends StatelessWidget {
               Tab(text: 'داواکاری خوێن'),
               Tab(text: 'ونبووان و هاوکاری'),
               Tab(text: 'دەرمانخانەکان'),
-              Tab(text: 'کرێن و ڕێگاوبان'),
               Tab(text: 'بەخشەران'),
               Tab(text: 'پزیشکان'),
               Tab(text: 'بانکی ئۆکسجین'),
@@ -507,6 +522,8 @@ class _AdminDashboardView extends StatelessWidget {
               Tab(text: 'پێشنیارەکان'),
               Tab(text: 'کلیلی AI'),
               Tab(text: 'ئەپدەیتی ئەپ'),
+              Tab(text: 'هەژمارەکان'),
+              Tab(text: 'کەمپینی خێرخوازی'),
             ],
           ),
         ),
@@ -832,79 +849,7 @@ class _AdminDashboardView extends StatelessWidget {
               ],
             ),
 
-            // ٦. کرێن و ڕێگاوبان
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _openAddRoadsideSheet(context),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('زیادکردنی کرێن یان خزمەتگوزاری'),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: StreamBuilder<QuerySnapshot>(
-                    stream: FirebaseFirestore.instance
-                        .collection('roadside_services')
-                        .orderBy('createdAt', descending: true)
-                        .snapshots(),
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      final docs = snapshot.data?.docs ?? [];
-                      return ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: docs.length,
-                        itemBuilder: (context, index) {
-                          final doc = docs[index];
-                          final data = doc.data() as Map;
-                          final isAvailable = data['isAvailable'] == true;
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            child: ListTile(
-                              title: Text(
-                                '${data['name'] ?? ''}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              subtitle: Text(
-                                '${data['serviceType'] ?? ''} • ${data['area'] ?? ''}',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Switch(
-                                    value: isAvailable,
-                                    activeThumbColor: Colors.orange.shade800,
-                                    onChanged: (v) => doc.reference
-                                        .update({'isAvailable': v}),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      color: Colors.red,
-                                    ),
-                                    onPressed: () => doc.reference.delete(),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-
-            // ٧. بەخشەران
+            // ٦. بەخشەران
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('donors')
@@ -953,55 +898,79 @@ class _AdminDashboardView extends StatelessWidget {
               },
             ),
 
-            // ٨. پزیشکان
-            StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('doctors')
-                  .orderBy('createdAt', descending: true)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final docs = snapshot.data?.docs ?? [];
-                if (docs.isEmpty) {
-                  return const Center(child: Text('هیچ پزیشکێک تۆمار نەکراوە.'));
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: docs.length,
-                  itemBuilder: (context, index) {
-                    final doc = docs[index];
-                    final data = doc.data() as Map;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: AppTheme.secondaryBlue,
-                          child: Icon(
-                            Icons.local_hospital_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                        title: Text(
-                          '${data['name'] ?? ''}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(
-                          '${data['specialty'] ?? ''} • ${data['area'] ?? ''} • ${data['phone'] ?? ''}',
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          onPressed: () => doc.reference.delete(),
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
+            // ٧. پزیشکان
+            Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openAddDoctorSheet(context),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('زیادکردنی پزیشک، تاقیگە یان سۆنەر'),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('doctors')
+                        .orderBy('createdAt', descending: true)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final docs = snapshot.data?.docs ?? [];
+                      if (docs.isEmpty) {
+                        return const Center(
+                          child: Text('هیچ پزیشکێک تۆمار نەکراوە.'),
+                        );
+                      }
+                      return ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: docs.length,
+                        itemBuilder: (context, index) {
+                          final doc = docs[index];
+                          final data = doc.data() as Map;
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: ListTile(
+                              leading: const CircleAvatar(
+                                backgroundColor: AppTheme.secondaryBlue,
+                                child: Icon(
+                                  Icons.local_hospital_rounded,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              title: Text(
+                                '${data['name'] ?? ''}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${data['specialty'] ?? ''} • ${data['area'] ?? ''} • ${data['phone'] ?? ''}',
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () => doc.reference.delete(),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
 
-            // ٩. بانکی ئۆکسجین
+            // ٨. بانکی ئۆکسجین
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('oxygen_bank')
@@ -1057,7 +1026,7 @@ class _AdminDashboardView extends StatelessWidget {
               },
             ),
 
-            // ١٠. بەڵگەنامەکان
+            // ٩. بەڵگەنامەکان
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('lost_found')
@@ -1100,7 +1069,7 @@ class _AdminDashboardView extends StatelessWidget {
               },
             ),
 
-            // ١١. ڕاپۆرتی پۆستە هەڵەکان (نوێ)
+            // ١٠. ڕاپۆرتی پۆستە هەڵەکان
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('reports')
@@ -1163,7 +1132,7 @@ class _AdminDashboardView extends StatelessWidget {
               },
             ),
 
-            // ١٢. پێشنیارەکان
+            // ١١. پێشنیارەکان
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('suggestions')
@@ -1207,11 +1176,17 @@ class _AdminDashboardView extends StatelessWidget {
               },
             ),
 
-            // ١٣. کۆنترۆڵکردنی کلیلی Gemini AI (نوێ)
+            // ١٢. کۆنترۆڵکردنی کلیلی Gemini AI
             const _AiKeyAdminTab(),
 
-            // ١٤. بەڕێوەبردنی ئەپدەیتی ئەپ
+            // ١٣. بەڕێوەبردنی ئەپدەیتی ئەپ
             const _AppUpdateAdminTab(),
+
+            // ١٤. دروستکردنی هەژماری سەیدەلیە و پەرستار
+            const _AccountsAdminTab(),
+
+            // ١٥. کەمپینی خێرخوازی
+            const _CharityAdminTab(),
           ],
         ),
       ),
@@ -1537,6 +1512,561 @@ class _AppUpdateAdminTabState extends State<_AppUpdateAdminTab> {
           onPressed: _saving ? null : _saveUpdate,
           icon: const Icon(Icons.system_update_rounded),
           label: const Text('پاشەکەوتکردن و ئاگادارکردنەوەی بەکارهێنەران'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountsAdminTab extends StatefulWidget {
+  const _AccountsAdminTab();
+
+  @override
+  State<_AccountsAdminTab> createState() => _AccountsAdminTabState();
+}
+
+class _AccountsAdminTabState extends State<_AccountsAdminTab> {
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  String _role = 'pharmacy'; // 'pharmacy' یان 'nurse'
+  bool _creating = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _addressCtrl.dispose();
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _createAccount() async {
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text.trim();
+    final name = _nameCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+    final address = _addressCtrl.text.trim();
+
+    if (name.isEmpty || email.isEmpty || pass.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ناو و ئیمەیڵ بنووسە و وشەی نهێنی لانیکەم ٦ پیت بێت.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _creating = true);
+    FirebaseApp? tempApp;
+    try {
+      tempApp = await Firebase.initializeApp(
+        name: 'temp_acc_${DateTime.now().millisecondsSinceEpoch}',
+        options: Firebase.app().options,
+      );
+      final tempAuth = FirebaseAuth.instanceFor(app: tempApp);
+      final cred = await tempAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: pass,
+      );
+      final newUid = cred.user!.uid;
+      final collection =
+          _role == 'pharmacy' ? 'pharmacy_accounts' : 'nurse_accounts';
+
+      await FirebaseFirestore.instance.collection(collection).doc(newUid).set({
+        'email': email,
+        'name': name,
+        'phone': phone,
+        'address': address,
+        'role': _role,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await tempAuth.signOut();
+
+      if (mounted) {
+        _nameCtrl.clear();
+        _phoneCtrl.clear();
+        _addressCtrl.clear();
+        _emailCtrl.clear();
+        _passCtrl.clear();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.green.shade700,
+            content: Text(
+              _role == 'pharmacy'
+                  ? 'هەژماری سەیدەلییەکە بە سەرکەوتوویی دروست کرا ✓'
+                  : 'هەژماری پەرستارەکە بە سەرکەوتوویی دروست کرا ✓',
+            ),
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('هەڵە لە دروستکردن: ${e.message ?? e.code}')),
+        );
+      }
+    } finally {
+      await tempApp?.delete();
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  Widget _accountsList(String collection, String title, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 8),
+          child: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+        ),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection(collection)
+              .orderBy('createdAt', descending: true)
+              .snapshots(),
+          builder: (context, snap) {
+            final docs = snap.data?.docs ?? [];
+            if (docs.isEmpty) {
+              return const Text(
+                'هیچ هەژمارێک نییە.',
+                style: TextStyle(color: Colors.grey),
+              );
+            }
+            return Column(
+              children: docs.map((doc) {
+                final d = doc.data() as Map;
+                final phone = '${d['phone'] ?? ''}'.trim();
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: color,
+                      child: Icon(
+                        collection == 'pharmacy_accounts'
+                            ? Icons.local_pharmacy_rounded
+                            : Icons.medical_information_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    title: Text(
+                      '${d['name'] ?? ''}'.isEmpty
+                          ? '${d['email'] ?? ''}'
+                          : '${d['name']}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      phone.isEmpty
+                          ? '${d['email'] ?? ''}'
+                          : '${d['email'] ?? ''} • $phone',
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'ڕاگرتنی دەسەڵات',
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      onPressed: () => doc.reference.delete(),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'دروستکردنی هەژماری نوێ بۆ سەیدەلیە یان پەرستار',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _role,
+          decoration: const InputDecoration(
+            labelText: 'جۆری هەژمار',
+            border: OutlineInputBorder(),
+          ),
+          items: const [
+            DropdownMenuItem(value: 'pharmacy', child: Text('سەیدەلیە')),
+            DropdownMenuItem(value: 'nurse', child: Text('پەرستاری ماڵەوە')),
+          ],
+          onChanged: (v) => setState(() => _role = v ?? 'pharmacy'),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _nameCtrl,
+          decoration: const InputDecoration(
+            labelText: 'ناوی سەیدەلیە یان پەرستار',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _phoneCtrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'ژمارەی مۆبایل',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _addressCtrl,
+          decoration: const InputDecoration(
+            labelText: 'ناونیشان (ئارەزوومەندانە)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'ئیمەیڵ',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _passCtrl,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'وشەی نهێنی (لانیکەم ٦ پیت)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        ElevatedButton.icon(
+          onPressed: _creating ? null : _createAccount,
+          icon: const Icon(Icons.person_add_rounded),
+          label: Text(_creating ? 'دروست دەکرێت...' : 'دروستکردنی هەژمار'),
+        ),
+        const Divider(height: 30),
+        _accountsList(
+          'pharmacy_accounts',
+          'هەژمارە تۆمارکراوەکانی سەیدەلییەکان',
+          Colors.green.shade700,
+        ),
+        _accountsList(
+          'nurse_accounts',
+          'هەژمارە تۆمارکراوەکانی پەرستاران',
+          Colors.teal.shade700,
+        ),
+      ],
+    );
+  }
+}
+
+class _CharityAdminTab extends StatefulWidget {
+  const _CharityAdminTab();
+
+  @override
+  State<_CharityAdminTab> createState() => _CharityAdminTabState();
+}
+
+class _CharityAdminTabState extends State<_CharityAdminTab> {
+  final _titleCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  final _targetCtrl = TextEditingController();
+  final _fibCtrl = TextEditingController();
+  final _fastPayCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _descCtrl.dispose();
+    _targetCtrl.dispose();
+    _fibCtrl.dispose();
+    _fastPayCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  String _formatIqd(num amount) {
+    final s = amount.toInt().toString();
+    return s.replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+  }
+
+  Future<void> _addCampaign() async {
+    final title = _titleCtrl.text.trim();
+    final desc = _descCtrl.text.trim();
+    final target =
+        int.tryParse(_targetCtrl.text.trim().replaceAll(',', '')) ?? 0;
+    final fib = _fibCtrl.text.trim();
+    final fastPay = _fastPayCtrl.text.trim();
+
+    if (title.isEmpty || target <= 0 || (fib.isEmpty && fastPay.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'سەردێڕ و بڕی پێویست و لانی کەم ژمارەیەکی FIB یان FastPay بنووسە.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await FirebaseFirestore.instance.collection('charity_campaigns').add({
+        'title': title,
+        'description': desc,
+        'targetAmount': target,
+        'collectedAmount': 0,
+        'fibNumber': fib,
+        'fastPayNumber': fastPay,
+        'phone': _phoneCtrl.text.trim(),
+        'isActive': true,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (mounted) {
+        _titleCtrl.clear();
+        _descCtrl.clear();
+        _targetCtrl.clear();
+        _fibCtrl.clear();
+        _fastPayCtrl.clear();
+        _phoneCtrl.clear();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.green.shade700,
+            content: const Text(
+              'کەمپینە خێرخوازییەکە بە سەرکەوتوویی بڵاوکرایەوە ✓',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _updateCollectedDialog(DocumentSnapshot doc, int current) async {
+    final ctrl = TextEditingController(text: '$current');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('نوێکردنەوەی بڕی کۆکراوە (دینار)'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'کۆی گشتیی بڕی کۆکراوە تا ئێستا',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('پاشگەزبوونەوە'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('پاشەکەوتکردن'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true) {
+      final val = int.tryParse(ctrl.text.trim().replaceAll(',', ''));
+      if (val != null && val >= 0) {
+        await doc.reference.update({'collectedAmount': val});
+      }
+    }
+    ctrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'بڵاوکردنەوەی کەمپینی خێرخوازی نوێ',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _titleCtrl,
+          decoration: const InputDecoration(
+            labelText: 'سەردێڕی کەمپین (بۆ نموونە: هاوکاری نەشتەرگەری)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _descCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'وردەکاریی حاڵەتەکە',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _targetCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'بڕی پێویست بە دینار (بۆ نموونە: 2000000)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _fibCtrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'ژمارەی FIB (ئارەزوومەندانە)',
+            prefixIcon: Icon(Icons.account_balance_wallet_rounded),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _fastPayCtrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'ژمارەی FastPay (ئارەزوومەندانە)',
+            prefixIcon: Icon(Icons.bolt_rounded),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _phoneCtrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'ژمارەی پەیوەندی سەرپەرشتیار (ئارەزوومەندانە)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.green.shade700,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 13),
+          ),
+          onPressed: _saving ? null : _addCampaign,
+          icon: const Icon(Icons.volunteer_activism_rounded),
+          label: Text(_saving ? 'بڵاودەکرێتەوە...' : 'بڵاوکردنەوەی کەمپین'),
+        ),
+        const Divider(height: 30),
+        const Text(
+          'کەمپینە تۆمارکراوەکان',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+        ),
+        const SizedBox(height: 8),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('charity_campaigns')
+              .orderBy('createdAt', descending: true)
+              .snapshots(),
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final docs = snap.data?.docs ?? [];
+            if (docs.isEmpty) {
+              return const Text(
+                'هیچ کەمپینێک تۆمار نەکراوە.',
+                style: TextStyle(color: Colors.grey),
+              );
+            }
+            return Column(
+              children: docs.map((doc) {
+                final d = doc.data() as Map<String, dynamic>;
+                final target = (d['targetAmount'] as num?)?.toInt() ?? 1;
+                final collected = (d['collectedAmount'] as num?)?.toInt() ?? 0;
+                final progress = (collected / target).clamp(0.0, 1.0);
+                final isActive = d['isActive'] == true;
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${d['title'] ?? ''}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                            Switch(
+                              value: isActive,
+                              activeThumbColor: Colors.green.shade700,
+                              onChanged: (v) =>
+                                  doc.reference.update({'isActive': v}),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 8,
+                          borderRadius: BorderRadius.circular(8),
+                          color: Colors.green.shade700,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'کۆکراوە: ${_formatIqd(collected)} / ${_formatIqd(target)} دینار',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                        if ('${d['fibNumber'] ?? ''}'.isNotEmpty)
+                          Text('FIB: ${d['fibNumber']}'),
+                        if ('${d['fastPayNumber'] ?? ''}'.isNotEmpty)
+                          Text('FastPay: ${d['fastPayNumber']}'),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  _updateCollectedDialog(doc, collected),
+                              icon: const Icon(Icons.edit_rounded, size: 18),
+                              label: const Text('نوێکردنەوەی بڕی کۆکراوە'),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                              ),
+                              onPressed: () => doc.reference.delete(),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
         ),
       ],
     );

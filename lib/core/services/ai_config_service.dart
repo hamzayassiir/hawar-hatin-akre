@@ -3,109 +3,140 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 
 class AiConfigService {
-  AiConfigService._();
-
-  // کلیلی یەدەگ (ئەگەر لە ئەدمینەوە هێشتا دانەنرابێت)
-  static const String fallbackApiKey = '';
-
   static String? _cachedKey;
-  static String? _cachedModel;
+  static List<String>? _cachedModels;
 
-  // ڕیزبەندی مۆدێلە جێگیر و خێراکان (دوور لە مۆدێلی تاقیکاری کە 503 دەدەن)
-  static const List<String> _preferredModels = [
+  static const List<String> _fallbackModels = [
     'models/gemini-2.5-flash',
+    'models/gemini-2.5-flash-lite',
     'models/gemini-2.0-flash',
-    'models/gemini-2.0-flash-lite',
-    'models/gemini-1.5-flash',
   ];
 
+  static void clearCache() {
+    _cachedKey = null;
+    _cachedModels = null;
+  }
+
   static Future<String> getApiKey() async {
-    if (_cachedKey != null && _cachedKey!.isNotEmpty) return _cachedKey!;
+    if (_cachedKey != null && _cachedKey!.isNotEmpty) {
+      return _cachedKey!;
+    }
     try {
       final doc = await FirebaseFirestore.instance
           .collection('app_config')
           .doc('ai')
-          .get();
-      final remoteKey = '${doc.data()?['geminiApiKey'] ?? ''}'.trim();
-      if (remoteKey.isNotEmpty) {
-        _cachedKey = remoteKey;
-        return remoteKey;
+          .get()
+          .timeout(const Duration(seconds: 10));
+      final key = '${doc.data()?['geminiApiKey'] ?? ''}'.trim();
+      if (key.isNotEmpty) {
+        _cachedKey = key;
+        return key;
       }
     } catch (_) {}
-    return fallbackApiKey.trim();
+    return '';
   }
 
-  static void clearCache() {
-    _cachedKey = null;
-    _cachedModel = null;
+  static String _normalizeModel(String name) {
+    final trimmed = name.trim();
+    if (trimmed.startsWith('models/')) return trimmed;
+    return 'models/$trimmed';
+  }
+
+  /// هەموو مۆدێلە چالاکەکانی Gemini دەهێنێت کە پشتگیری generateContent دەکەن
+  static Future<List<String>> getAvailableModels(String apiKey) async {
+    if (_cachedModels != null && _cachedModels!.isNotEmpty) {
+      return _cachedModels!;
+    }
+
+    final liveModels = <String>[];
+    try {
+      final url = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey',
+      );
+      final res = await http.get(url).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        final list = (data['models'] as List? ?? []);
+
+        for (final item in list) {
+          final name = '${item['name'] ?? ''}';
+          final methods = (item['supportedGenerationMethods'] as List? ?? [])
+              .map((e) => '$e')
+              .toList();
+
+          final lower = name.toLowerCase();
+          final isGemini = lower.contains('gemini');
+          final isExcluded = lower.contains('embedding') ||
+              lower.contains('aqa') ||
+              lower.contains('tts') ||
+              lower.contains('image') ||
+              lower.contains('audio') ||
+              lower.contains('veo') ||
+              lower.contains('robotics');
+
+          if (isGemini && !isExcluded && methods.contains('generateContent')) {
+            liveModels.add(_normalizeModel(name));
+          }
+        }
+      }
+    } catch (_) {}
+
+    // سەرەتا مۆدێلە خێراکانی flash دادەنێت
+    liveModels.sort((a, b) {
+      final aFlash = a.toLowerCase().contains('flash') ? 0 : 1;
+      final bFlash = b.toLowerCase().contains('flash') ? 0 : 1;
+      return aFlash.compareTo(bFlash);
+    });
+
+    final merged = [
+      ...liveModels,
+      ..._fallbackModels,
+    ].toSet().toList();
+
+    _cachedModels = merged;
+    return merged;
   }
 
   static Future<String?> findBestModel(String apiKey) async {
-    if (_cachedModel != null) return _cachedModel;
+    final models = await getAvailableModels(apiKey);
+    return models.isNotEmpty ? models.first : _fallbackModels.first;
+  }
 
-    try {
+  static Future<http.Response> generateContentWithFallback({
+    required String apiKey,
+    required Map<String, dynamic> bodyMap,
+  }) async {
+    final candidateModels = await getAvailableModels(apiKey);
+    final encodedBody = jsonEncode(bodyMap);
+    http.Response? lastRes;
+
+    for (int i = 0; i < candidateModels.length && i < 6; i++) {
+      final model = _normalizeModel(candidateModels[i]);
+      final url = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/$model:generateContent?key=$apiKey',
+      );
       final res = await http
-          .get(
-            Uri.parse(
-              'https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey',
-            ),
+          .post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: encodedBody,
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 25));
 
-      if (res.statusCode != 200) {
-        _cachedModel = _preferredModels.first;
-        return _cachedModel;
-      }
+      lastRes = res;
+      if (res.statusCode == 200) return res;
 
-      final models = (jsonDecode(res.body)['models'] as List?) ?? [];
-      final availableNames = <String>[];
-
-      for (final m in models) {
-        final name = '${m['name'] ?? ''}';
-        final lower = name.toLowerCase();
-        final methods =
-            List<String>.from(m['supportedGenerationMethods'] ?? []);
-
-        final isNonText = lower.contains('tts') ||
-            lower.contains('audio') ||
-            lower.contains('image') ||
-            lower.contains('imagen') ||
-            lower.contains('veo') ||
-            lower.contains('embedding') ||
-            lower.contains('aqa');
-
-        if (methods.contains('generateContent') && !isNonText) {
-          availableNames.add(name);
+      // ئەگەر ٤٠٤ یان ٥٠٣ یان ٤٢٩ بوو، یەکسەر دەچێتە سەر مۆدێلی داهاتوو
+      if (res.statusCode == 404 ||
+          res.statusCode == 503 ||
+          res.statusCode == 429) {
+        if (i < candidateModels.length - 1) {
+          await Future.delayed(const Duration(milliseconds: 600));
+          continue;
         }
       }
-
-      // ١. سەرەتا گەڕان بەدوای مۆدێلە جێگیرەکان بەپێی ڕیزبەندی
-      for (final preferred in _preferredModels) {
-        if (availableNames.contains(preferred)) {
-          _cachedModel = preferred;
-          return preferred;
-        }
-      }
-
-      // ٢. هەر مۆدێلێکی flash کە تاقیکاری (exp/preview) نەبێت
-      for (final name in availableNames) {
-        final lower = name.toLowerCase();
-        if (lower.contains('gemini') &&
-            lower.contains('flash') &&
-            !lower.contains('exp') &&
-            !lower.contains('preview')) {
-          _cachedModel = name;
-          return name;
-        }
-      }
-
-      // ٣. یەدەگی کۆتایی
-      _cachedModel =
-          availableNames.isNotEmpty ? availableNames.first : _preferredModels.first;
-      return _cachedModel;
-    } catch (_) {
-      _cachedModel = _preferredModels.first;
-      return _cachedModel;
+      break;
     }
+    return lastRes!;
   }
 }

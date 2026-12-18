@@ -1,7 +1,6 @@
 ﻿import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import '../../core/services/ai_config_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -45,18 +44,9 @@ class _AiMedicineScannerScreenState extends State<AiMedicineScannerScreen> {
     }
 
     try {
-      final model = await AiConfigService.findBestModel(apiKey);
-      if (model == null) {
-        setState(() => _result = 'مۆدێلی گونجاو نەدۆزرایەوە.');
-        return;
-      }
-
-      final res = await http.post(
-        Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/$model:generateContent?key=$apiKey',
-        ),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
+      final res = await AiConfigService.generateContentWithFallback(
+        apiKey: apiKey,
+        bodyMap: {
           'contents': [
             {
               'parts': [
@@ -77,7 +67,7 @@ class _AiMedicineScannerScreenState extends State<AiMedicineScannerScreen> {
               ],
             },
           ],
-        }),
+        },
       );
 
       if (res.statusCode == 200) {
@@ -115,6 +105,7 @@ class _AiMedicineScannerScreenState extends State<AiMedicineScannerScreen> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.primaryRed,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   onPressed:

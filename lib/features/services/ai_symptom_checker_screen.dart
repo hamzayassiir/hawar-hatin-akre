@@ -1,6 +1,5 @@
 ﻿import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import '../../core/services/ai_config_service.dart';
 import '../../core/theme/app_theme.dart';
 import 'doctors_directory_screen.dart';
@@ -30,6 +29,12 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen> {
     'ئازاری ددان',
     'لاوازی و بێهێزی',
   ];
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _analyze() async {
     if (_selected.isEmpty && _notesCtrl.text.trim().isEmpty) {
@@ -63,18 +68,9 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen> {
     ].join('\n');
 
     try {
-      final model = await AiConfigService.findBestModel(apiKey);
-      if (model == null) {
-        setState(() => _result = 'مۆدێلی گونجاو نەدۆزرایەوە.');
-        return;
-      }
-
-      final res = await http.post(
-        Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/$model:generateContent?key=$apiKey',
-        ),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
+      final res = await AiConfigService.generateContentWithFallback(
+        apiKey: apiKey,
+        bodyMap: {
           'contents': [
             {
               'parts': [
@@ -89,7 +85,7 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen> {
               ],
             },
           ],
-        }),
+        },
       );
 
       if (res.statusCode == 200) {
@@ -156,11 +152,14 @@ class _AiSymptomCheckerScreenState extends State<AiSymptomCheckerScreen> {
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.secondaryBlue,
+              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
             onPressed: _loading ? null : _analyze,
             icon: const Icon(Icons.health_and_safety_rounded),
-            label: Text(_loading ? 'خەریکی شیکردنەوەیە...' : 'شیکردنەوەی نیشانەکان'),
+            label: Text(
+              _loading ? 'خەریکی شیکردنەوەیە...' : 'شیکردنەوەی نیشانەکان',
+            ),
           ),
           if (_loading) ...[
             const SizedBox(height: 16),

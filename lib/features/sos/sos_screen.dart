@@ -9,12 +9,12 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:sensors_plus/sensors_plus.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
-import 'safe_trip_screen.dart';
+import '../blood/blood_screen.dart';
+import '../services/ai_symptom_checker_screen.dart';
+import '../services/services_screen.dart';
 
 class SosScreen extends StatefulWidget {
   const SosScreen({super.key});
@@ -25,31 +25,27 @@ class SosScreen extends StatefulWidget {
 
 class _SosScreenState extends State<SosScreen>
     with SingleTickerProviderStateMixin {
-  // لێرەدا زانیاریی هەژماری Cloudinaryـەکەت دابنێ
   static const String _cloudinaryCloudName = 'ciu1yqjj';
   static const String _cloudinaryUploadPreset = 'akre_sos';
 
   late final AnimationController _pulseCtrl;
   double _holdProgress = 0.0;
   Timer? _holdTimer;
-  Timer? _sirenTimer;
   StreamSubscription? _accelSub;
   int _shakeCount = 0;
   DateTime _lastShake = DateTime.now();
   bool _sending = false;
   String? _activeSosId;
-  bool _nightBeaconActive = false;
-  bool _beaconFlashRed = false;
-  String _incidentType = 'تەندروستی';
+  String _incidentKey = 'incident_medical';
   XFile? _sosVideoFile;
 
   bool get _isSosUnlocked => _sosVideoFile != null;
 
   static const _incidentTypes = [
-    ('تەندروستی', Icons.medical_services_rounded),
-    ('هاتووچۆ', Icons.car_crash_rounded),
-    ('ئاگرکەوتنەوە', Icons.local_fire_department_rounded),
-    ('پۆلیس / ئاسایش', Icons.local_police_rounded),
+    ('incident_medical', Icons.medical_services_rounded),
+    ('incident_traffic', Icons.car_crash_rounded),
+    ('incident_fire', Icons.local_fire_department_rounded),
+    ('incident_police', Icons.local_police_rounded),
   ];
 
   @override
@@ -105,15 +101,15 @@ class _SosScreenState extends State<SosScreen>
   void dispose() {
     _pulseCtrl.dispose();
     _holdTimer?.cancel();
-    _sirenTimer?.cancel();
     _accelSub?.cancel();
     super.dispose();
   }
 
   Future<XFile?> _captureSosVideo() async {
+    final app = context.read<AppController>();
     try {
       final file = await ImagePicker().pickVideo(
-        source: ImageSource.camera, // تەنها کامێرای ڕاستەوخۆ (گەلەری قەدەغەیە)
+        source: ImageSource.camera,
         maxDuration: const Duration(seconds: 8),
       );
       if (file != null && mounted) {
@@ -123,8 +119,8 @@ class _SosScreenState extends State<SosScreen>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تکایە ڕێگەپێدانی کامێرا و مایکرۆفۆن چالاک بکە.'),
+          SnackBar(
+            content: Text(app.t('camera_perm_error')),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
           ),
@@ -135,12 +131,13 @@ class _SosScreenState extends State<SosScreen>
   }
 
   void _requireLiveVideoFirst() {
+    final app = context.read<AppController>();
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('تکایە سەرەتا ڤیدیۆیەکی کورتی شوێنی ڕووداوەکە تۆمار بکە!'),
+        SnackBar(
+          content: Text(app.t('record_video_first')),
           backgroundColor: Colors.orange,
           behavior: SnackBarBehavior.floating,
         ),
@@ -172,40 +169,6 @@ class _SosScreenState extends State<SosScreen>
       return data['secure_url'] as String?;
     }
     throw Exception('Cloudinary upload failed: ${response.statusCode}');
-  }
-
-  Future<void> _shareImSafe() async {
-    final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString('med_name') ?? 'من';
-    final pos = await _getCurrentPositionSafe();
-    final loc = pos != null
-        ? 'شوێنم: https://maps.google.com/?q=${pos.latitude.toStringAsFixed(6)},${pos.longitude.toStringAsFixed(6)}'
-        : 'ئاکرێ';
-
-    await SharePlus.instance.share(
-      ShareParams(
-        text:
-            '✅ دڵنیابن، $name سەلامەتم و باشم.\n$loc\n(لە ڕێگەی ئەپی هاوار هاتن - ئاکرێ)',
-      ),
-    );
-  }
-
-  void _toggleNightBeacon() {
-    if (_nightBeaconActive) {
-      _sirenTimer?.cancel();
-      setState(() {
-        _nightBeaconActive = false;
-        _beaconFlashRed = false;
-      });
-    } else {
-      setState(() => _nightBeaconActive = true);
-      _sirenTimer = Timer.periodic(const Duration(milliseconds: 550), (_) {
-        if (!mounted) return;
-        SystemSound.play(SystemSoundType.alert);
-        HapticFeedback.heavyImpact();
-        setState(() => _beaconFlashRed = !_beaconFlashRed);
-      });
-    }
   }
 
   void _startHold() {
@@ -261,6 +224,7 @@ class _SosScreenState extends State<SosScreen>
   }
 
   Future<void> _triggerSos() async {
+    final app = context.read<AppController>();
     if (!_isSosUnlocked || _sosVideoFile == null) {
       _requireLiveVideoFirst();
       return;
@@ -272,11 +236,12 @@ class _SosScreenState extends State<SosScreen>
     final userName = prefs.getString('med_name') ?? 'هاووڵاتی ئاکرێ';
     final bloodType = prefs.getString('med_blood') ?? '-';
     final icePhone = prefs.getString('med_ice_phone') ?? '';
+    final incidentLabel = app.t(_incidentKey);
 
     final pos = await _getCurrentPositionSafe();
     final locText = pos != null
         ? '${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}'
-        : 'شوێن دیاری نەکراوە';
+        : 'N/A';
 
     try {
       final videoUrl = await _uploadVideoToCloudinary(_sosVideoFile!);
@@ -286,7 +251,7 @@ class _SosScreenState extends State<SosScreen>
         'userName': userName,
         'bloodType': bloodType,
         'icePhone': icePhone,
-        'incidentType': _incidentType,
+        'incidentType': incidentLabel,
         'videoUrl': videoUrl,
         'hasVideo': videoUrl != null,
         'source': 'sos_button',
@@ -305,9 +270,7 @@ class _SosScreenState extends State<SosScreen>
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'داواکاریی SOS ($_incidentType) لەگەڵ ڤیدیۆکە بە سەرکەوتوویی نێردرا.',
-            ),
+            content: Text('${app.t('sos_sent_ok')} ($incidentLabel)'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -315,10 +278,8 @@ class _SosScreenState extends State<SosScreen>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'ئینتەرنێت لاوازە؛ دەتوانیت بە SMSی GPS بێ ئینتەرنێت بینێریت.',
-            ),
+          SnackBar(
+            content: Text(app.t('weak_net_sms')),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -333,158 +294,133 @@ class _SosScreenState extends State<SosScreen>
     }
   }
 
-  Future<void> _uploadSmsVideoForAdmin(
-    XFile videoFile,
-    String userName,
-    String bloodType,
-    String icePhone,
-    Position? pos,
-  ) async {
-    try {
-      final videoUrl = await _uploadVideoToCloudinary(videoFile);
-      final locText = pos != null
-          ? '${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}'
-          : 'شوێن دیاری نەکراوە';
+  Widget _urgentBloodBanner(AppController app) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('blood_requests')
+          .where('status', isEqualTo: 'active')
+          .limit(1)
+          .snapshots(),
+      builder: (context, snap) {
+        final docs = snap.data?.docs ?? [];
+        if (docs.isEmpty) return const SizedBox.shrink();
+        final data = docs.first.data() as Map<String, dynamic>;
+        final blood = '${data['blood'] ?? ''}';
+        final hospital = '${data['hospital'] ?? ''}';
 
-      await FirebaseFirestore.instance.collection('sos_alerts').add({
-        'userName': userName,
-        'bloodType': bloodType,
-        'icePhone': icePhone,
-        'incidentType': _incidentType,
-        'videoUrl': videoUrl,
-        'hasVideo': videoUrl != null,
-        'source': 'offline_sms',
-        'locationText': locText,
-        'lat': pos?.latitude,
-        'lng': pos?.longitude,
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {
-      // ئەگەر بە تەواوی ئینتەرنێت نەبوو، تەنها نامەی SMS دەنێردرێت
-    }
-  }
-
-  Future<void> _sendOfflineSmsAlert() async {
-    final videoFile = _sosVideoFile ?? await _captureSosVideo();
-    if (videoFile == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('پێویستە سەرەتا ڤیدیۆی ڕووداوەکە تۆمار بکەیت.'),
-            backgroundColor: Colors.orange,
-            behavior: SnackBarBehavior.floating,
+        return GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const BloodScreen()),
+          ),
+          child: Container(
+            margin: const EdgeInsets.only(top: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryRed.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppTheme.primaryRed.withValues(alpha: 0.55),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_rounded,
+                  color: AppTheme.primaryRed,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${app.t('urgent_blood_banner')}: $blood${hospital.isNotEmpty ? ' • $hospital' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  color: Colors.white70,
+                  size: 14,
+                ),
+              ],
+            ),
           ),
         );
-      }
-      return;
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    final rawIce = prefs.getString('med_ice_phone')?.trim() ?? '';
-    final targetPhone = rawIce.isEmpty ? '122' : rawIce;
-    final userName = prefs.getString('med_name') ?? 'هاووڵاتی ئاکرێ';
-    final bloodType = prefs.getString('med_blood') ?? '-';
-
-    final pos = await _getCurrentPositionSafe();
-
-    unawaited(_uploadSmsVideoForAdmin(videoFile, userName, bloodType, rawIce, pos));
-
-    final locationPart = pos != null
-        ? 'GPS: ${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}\n'
-            'https://maps.google.com/?q=${pos.latitude.toStringAsFixed(6)},${pos.longitude.toStringAsFixed(6)}'
-        : 'شوێنی GPS نەدۆزرایەوە';
-
-    final bodyText =
-        'فریاکەوتنی بەپەلە ($_incidentType - هاوار هاتن ئاکرێ)\n'
-        'ناو: $userName | گرووپی خوێن: $bloodType\n'
-        'ڤیدیۆی ڕووداو تۆمار کراوە بۆ ئەدمین.\n'
-        '$locationPart';
-
-    final smsUri = Uri(
-      scheme: 'sms',
-      path: targetPhone,
-      queryParameters: {'body': bodyText},
+      },
     );
-
-    if (await canLaunchUrl(smsUri)) {
-      await launchUrl(smsUri);
-    }
-
-    if (mounted) {
-      setState(() => _sosVideoFile = null);
-    }
   }
 
-  Widget _bentoTile({
+  Widget _quickCard({
     required String title,
-    required String subtitle,
+    required String badgeText,
     required IconData icon,
     required Color color,
     required VoidCallback onTap,
-    bool highlighted = false,
+    bool pillBadge = false,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: highlighted
-              ? color
-              : (isDark ? const Color(0xFF1E293B) : Colors.white),
+          color: AppTheme.surfaceDark,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: highlighted
-                ? color
-                : (isDark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFE2E8F0)),
-          ),
+          border: Border.all(color: AppTheme.cardBorder, width: 1),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
-                color: highlighted
-                    ? Colors.white24
-                    : color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
+                color: color.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(
-                icon,
-                color: highlighted ? Colors.white : color,
-                size: 20,
-              ),
+              child: Icon(icon, color: color, size: 26),
             ),
             const SizedBox(height: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13.5,
-                    color: highlighted ? Colors.white : null,
-                  ),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: pillBadge
+                    ? color.withValues(alpha: 0.18)
+                    : const Color(0xFF0F1929),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: pillBadge
+                      ? color.withValues(alpha: 0.45)
+                      : AppTheme.cardBorder,
                 ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: highlighted ? Colors.white70 : Colors.grey,
-                  ),
+              ),
+              child: Text(
+                badgeText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: pillBadge ? color : Colors.white70,
                 ),
-              ],
+              ),
             ),
           ],
         ),
@@ -492,7 +428,7 @@ class _SosScreenState extends State<SosScreen>
     );
   }
 
-  Widget _buildLiveSosStatus() {
+  Widget _buildLiveSosStatus(AppController app) {
     if (_activeSosId == null) return const SizedBox.shrink();
 
     return StreamBuilder<DocumentSnapshot>(
@@ -509,19 +445,19 @@ class _SosScreenState extends State<SosScreen>
 
         final (color, icon, label) = switch (status) {
           'dispatched' => (
-              Colors.green.shade700,
+              AppTheme.accentGreen,
               Icons.local_shipping_rounded,
-              'تیمی فریاکەوتن لە ڕێگادایە بەرەو لات!'
+              app.t('sos_dispatched')
             ),
           'resolved' => (
               AppTheme.accentBlue,
               Icons.check_circle_rounded,
-              'حاڵەتەکە چارەسەرکرا و داخرا.'
+              app.t('sos_resolved')
             ),
           _ => (
-              Colors.orange.shade800,
+              Colors.orange,
               Icons.hourglass_top_rounded,
-              'داواکارییەکەت گەیشت؛ چاوەڕێی وەڵامی تیمەکانین...'
+              app.t('sos_pending')
             ),
         };
 
@@ -564,240 +500,245 @@ class _SosScreenState extends State<SosScreen>
     final app = context.watch<AppController>();
     final isUnlocked = _isSosUnlocked;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      color: _nightBeaconActive
-          ? (_beaconFlashRed ? Colors.red.shade600 : Colors.white)
-          : Colors.transparent,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-        child: Column(
-          children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _incidentTypes.map((item) {
-                  final selected = _incidentType == item.$1;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: ChoiceChip(
-                      avatar: Icon(
-                        item.$2,
-                        size: 16,
-                        color: selected ? Colors.white : AppTheme.primaryRed,
-                      ),
-                      label: Text(item.$1),
-                      selected: selected,
-                      selectedColor: AppTheme.primaryRed,
-                      labelStyle: TextStyle(
-                        color: selected ? Colors.white : null,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                      onSelected: (_) =>
-                          setState(() => _incidentType = item.$1),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      child: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _incidentTypes.map((item) {
+                final selected = _incidentKey == item.$1;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ChoiceChip(
+                    backgroundColor: AppTheme.surfaceDark,
+                    side: BorderSide(
+                      color:
+                          selected ? AppTheme.primaryRed : AppTheme.cardBorder,
                     ),
-                  );
-                }).toList(),
-              ),
+                    avatar: Icon(
+                      item.$2,
+                      size: 16,
+                      color: selected ? Colors.white : AppTheme.primaryRed,
+                    ),
+                    label: Text(app.t(item.$1)),
+                    selected: selected,
+                    selectedColor: AppTheme.primaryRed,
+                    labelStyle: TextStyle(
+                      color: selected ? Colors.white : Colors.white70,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                    onSelected: (_) => setState(() => _incidentKey = item.$1),
+                  ),
+                );
+              }).toList(),
             ),
-            const SizedBox(height: 18),
-
-            GestureDetector(
-              onTapDown: (_) => _startHold(),
-              onTapUp: (_) => _cancelHold(),
-              onTapCancel: _cancelHold,
-              child: SizedBox(
-                width: 220,
-                height: 220,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (isUnlocked)
-                      AnimatedBuilder(
-                        animation: _pulseCtrl,
-                        builder: (_, __) {
-                          final size = 165 + (_pulseCtrl.value * 55);
-                          final opacity = (1 - _pulseCtrl.value) * 0.35;
-                          return Container(
-                            width: size,
-                            height: size,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppTheme.primaryRed
-                                  .withValues(alpha: opacity),
-                            ),
-                          );
-                        },
-                      ),
-                    SizedBox(
-                      width: 184,
-                      height: 184,
-                      child: CircularProgressIndicator(
-                        value: _sending ? null : _holdProgress,
-                        strokeWidth: 7,
-                        backgroundColor: (isUnlocked
-                                ? AppTheme.primaryRed
-                                : Colors.grey.shade600)
-                            .withValues(alpha: 0.16),
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          isUnlocked
+          ),
+          const SizedBox(height: 18),
+          GestureDetector(
+            onTapDown: (_) => _startHold(),
+            onTapUp: (_) => _cancelHold(),
+            onTapCancel: _cancelHold,
+            child: SizedBox(
+              width: 224,
+              height: 224,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (isUnlocked)
+                    AnimatedBuilder(
+                      animation: _pulseCtrl,
+                      builder: (_, __) {
+                        final size = 165 + (_pulseCtrl.value * 58);
+                        final opacity = (1 - _pulseCtrl.value) * 0.38;
+                        return Container(
+                          width: size,
+                          height: size,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color:
+                                AppTheme.primaryRed.withValues(alpha: opacity),
+                          ),
+                        );
+                      },
+                    ),
+                  SizedBox(
+                    width: 188,
+                    height: 188,
+                    child: CircularProgressIndicator(
+                      value: _sending ? null : _holdProgress,
+                      strokeWidth: 7,
+                      backgroundColor: (isUnlocked
                               ? AppTheme.primaryRed
-                              : Colors.grey.shade500,
-                        ),
+                              : Colors.grey.shade600)
+                          .withValues(alpha: 0.16),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        isUnlocked ? AppTheme.primaryRed : Colors.grey.shade500,
                       ),
                     ),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      width: 160,
-                      height: 160,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: isUnlocked
-                              ? const [AppTheme.primaryRed, AppTheme.darkRed]
-                              : [Colors.grey.shade700, Colors.grey.shade800],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (isUnlocked
-                                    ? AppTheme.primaryRed
-                                    : Colors.black)
-                                .withValues(alpha: isUnlocked ? 0.45 : 0.25),
-                            blurRadius: 28,
-                            spreadRadius: 2,
-                          ),
-                        ],
+                  ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    width: 164,
+                    height: 164,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: isUnlocked
+                            ? const [AppTheme.primaryRed, AppTheme.darkRed]
+                            : const [Color(0xFF334155), Color(0xFF1E293B)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            isUnlocked
-                                ? Icons.sos_rounded
-                                : Icons.videocam_off_rounded,
-                            size: isUnlocked ? 48 : 40,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(height: 4),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              _sending
-                                  ? 'دەنێردرێت...'
-                                  : (isUnlocked
-                                      ? app.t('sos_hold')
-                                      : 'قفڵکراوە\nسەرەتا ڤیدیۆ تۆمار بکە'),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
+                      border: Border.all(
+                        color: isUnlocked
+                            ? Colors.redAccent.withValues(alpha: 0.6)
+                            : AppTheme.cardBorder,
+                        width: 2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              (isUnlocked ? AppTheme.primaryRed : Colors.black)
+                                  .withValues(alpha: isUnlocked ? 0.5 : 0.35),
+                          blurRadius: 32,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          isUnlocked
+                              ? Icons.sos_rounded
+                              : Icons.videocam_off_rounded,
+                          size: isUnlocked ? 48 : 38,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            _sending
+                                ? app.t('sending')
+                                : (isUnlocked
+                                    ? app.t('sos_hold')
+                                    : app.t('sos_locked')),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11.5,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-
-            const SizedBox(height: 6),
-
-            InkWell(
-              onTap: _captureSosVideo,
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isUnlocked
-                      ? Colors.green.withValues(alpha: 0.15)
-                      : Colors.orange.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isUnlocked ? Colors.green : Colors.orange,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isUnlocked
-                          ? Icons.check_circle_rounded
-                          : Icons.videocam_rounded,
-                      color: isUnlocked ? Colors.green : Colors.orange,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      isUnlocked
-                          ? 'ڤیدیۆی ڕووداو تۆمار کرا ✓ (دووبارەکردنەوە)'
-                          : 'تۆمارکردنی ڤیدیۆی ڕاستەوخۆ (ناچاری)',
-                      style: TextStyle(
-                        color: isUnlocked ? Colors.green : Colors.orange,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
+          ),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: _captureSosVideo,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              decoration: BoxDecoration(
+                color: isUnlocked
+                    ? AppTheme.accentGreen.withValues(alpha: 0.14)
+                    : Colors.orange.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isUnlocked ? AppTheme.accentGreen : Colors.orange,
                 ),
               ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isUnlocked
+                        ? Icons.check_circle_rounded
+                        : Icons.videocam_rounded,
+                    color: isUnlocked ? AppTheme.accentGreen : Colors.orange,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    isUnlocked
+                        ? app.t('video_recorded')
+                        : app.t('record_live_video'),
+                    style: TextStyle(
+                      color: isUnlocked ? AppTheme.accentGreen : Colors.orange,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
             ),
-
-            _buildLiveSosStatus(),
-            const SizedBox(height: 14),
-
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.38,
-              children: [
-                _bentoTile(
-                  title: 'من سەلامەتم',
-                  subtitle: 'ناردنی شوێن بۆ خێزان',
-                  icon: Icons.verified_user_rounded,
-                  color: Colors.green.shade600,
-                  onTap: _shareImSafe,
+          ),
+          _buildLiveSosStatus(app),
+          _urgentBloodBanner(app),
+          const SizedBox(height: 14),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.08,
+            children: [
+              _quickCard(
+                title: app.t('blood_donation'),
+                badgeText: app.t('new_request_badge'),
+                icon: Icons.water_drop_rounded,
+                color: AppTheme.primaryRed,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const BloodScreen()),
                 ),
-                _bentoTile(
-                  title: 'سەفەری سەلامەت',
-                  subtitle: 'کاتژمێری چاودێری',
-                  icon: Icons.timer_rounded,
-                  color: AppTheme.accentBlue,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SafeTripScreen()),
+              ),
+              _quickCard(
+                title: app.t('on_duty_pharmacy'),
+                badgeText: app.t('open_now_badge'),
+                icon: Icons.local_pharmacy_rounded,
+                color: AppTheme.accentGreen,
+                pillBadge: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ServicesScreen()),
+                ),
+              ),
+              _quickCard(
+                title: app.t('home_nurse'),
+                badgeText: app.t('request_service_badge'),
+                icon: Icons.medical_services_rounded,
+                color: Colors.cyanAccent,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ServicesScreen()),
+                ),
+              ),
+              _quickCard(
+                title: app.t('ai_assistant'),
+                badgeText: app.t('ai_quick_badge'),
+                icon: Icons.psychology_rounded,
+                color: AppTheme.accentBlue,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AiSymptomCheckerScreen(),
                   ),
                 ),
-                _bentoTile(
-                  title: 'SMS بێ ئینتەرنێت',
-                  subtitle: 'ڤیدیۆ + ناردنی GPS',
-                  icon: Icons.sms_rounded,
-                  color: Colors.indigo.shade600,
-                  onTap: _sendOfflineSmsAlert,
-                ),
-                _bentoTile(
-                  title: _nightBeaconActive ? 'ڕاگرتنی زەنگ' : 'زەنگی شەوانە',
-                  subtitle: 'فلاش و دەنگی بەرز',
-                  icon: _nightBeaconActive
-                      ? Icons.volume_up_rounded
-                      : Icons.flashlight_on_rounded,
-                  color: AppTheme.primaryRed,
-                  highlighted: _nightBeaconActive,
-                  onTap: _toggleNightBeacon,
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
