@@ -73,16 +73,13 @@ class HawarhatinAkreApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'هاوار هاتن - ئاکرێ',
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
+      themeMode: app.isDark ? ThemeMode.dark : ThemeMode.light,
       builder: (context, child) {
         return Directionality(
           textDirection: app.isRtl ? TextDirection.rtl : TextDirection.ltr,
-          child: Material(
-            color: AppTheme.bgDark,
-            child: child ?? const SizedBox.shrink(),
-          ),
+          child: child ?? const SizedBox.shrink(),
         );
       },
       home: const SplashScreen(nextScreen: MainShellScreen()),
@@ -129,6 +126,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (_showOnboarding) {
       return OnboardingScreen(
@@ -185,19 +183,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const Row(
+                  Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.location_on_rounded,
                         size: 11,
                         color: AppTheme.accentBlue,
                       ),
-                      SizedBox(width: 3),
+                      const SizedBox(width: 3),
                       Text(
                         'ئاکرێ • Akre',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white54,
+                          color: isDark ? Colors.white54 : Colors.black54,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -242,15 +240,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppTheme.surfaceDark.withValues(alpha: 0.82),
+                  color: isDark
+                      ? AppTheme.surfaceDark.withValues(alpha: 0.82)
+                      : Colors.white.withValues(alpha: 0.90),
                   borderRadius: BorderRadius.circular(28),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.08),
                     width: 1,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.45),
+                      color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
                       blurRadius: 24,
                       offset: const Offset(0, 10),
                     ),
@@ -285,7 +287,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                               size: 22,
                               color: selected
                                   ? AppTheme.primaryRed
-                                  : Colors.white54,
+                                  : (isDark ? Colors.white54 : Colors.black54),
                             ),
                             if (selected) ...[
                               const SizedBox(width: 6),

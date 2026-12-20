@@ -20,6 +20,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _nameCtrl = TextEditingController();
   final _allergiesCtrl = TextEditingController();
+  final _ownerPhoneCtrl = TextEditingController();
   final _icePhoneCtrl = TextEditingController();
   String _bloodType = 'O+';
   bool _shakeSos = false;
@@ -43,6 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _allergiesCtrl.dispose();
+    _ownerPhoneCtrl.dispose();
     _icePhoneCtrl.dispose();
     super.dispose();
   }
@@ -54,6 +56,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _nameCtrl.text = prefs.getString('med_name') ?? '';
       _bloodType = prefs.getString('med_blood') ?? 'O+';
       _allergiesCtrl.text = prefs.getString('med_allergies') ?? '';
+      _ownerPhoneCtrl.text = prefs.getString('med_owner_phone') ?? '';
       _icePhoneCtrl.text = prefs.getString('med_ice_phone') ?? '';
       _shakeSos = prefs.getBool('shake_sos_enabled') ?? false;
     });
@@ -64,11 +67,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await prefs.setString('med_name', _nameCtrl.text.trim());
     await prefs.setString('med_blood', _bloodType);
     await prefs.setString('med_allergies', _allergiesCtrl.text.trim());
+    await prefs.setString('med_owner_phone', _ownerPhoneCtrl.text.trim());
     await prefs.setString('med_ice_phone', _icePhoneCtrl.text.trim());
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(app.t('med_card_saved'))),
+        SnackBar(
+          backgroundColor: AppTheme.accentGreen,
+          content: Text(app.t('med_card_saved')),
+        ),
       );
     }
   }
@@ -82,56 +89,109 @@ class _ProfileScreenState extends State<ProfileScreen> {
     };
   }
 
+  String _ownerPhoneLabel(AppLanguage lang) {
+    return switch (lang) {
+      AppLanguage.sorani => 'ژمارەی مۆبایلی خۆت (خاوەن مۆبایل)',
+      AppLanguage.badini => 'ژمارا مۆبایلا تە (خودانێ مۆبایلێ)',
+      AppLanguage.arabic => 'رقم هاتفك الشخصي (صاحب الهاتف)',
+      AppLanguage.english => 'Your Phone Number (Owner)',
+    };
+  }
+
+  Widget _sectionHeader(
+    BuildContext context,
+    String title,
+    IconData icon, {
+    Color color = AppTheme.primaryRed,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 16, color: color),
+          ),
+          const SizedBox(width: 9),
+          Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 15.5,
+              color: AppTheme.textPrimary(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openLanguageSheet(AppController app) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.surfaceDark,
+      backgroundColor: AppTheme.surface(context),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
               child: Container(
-                width: 40,
+                width: 42,
                 height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
+                margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: AppTheme.border(ctx),
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
             ),
             Text(
               app.t('language'),
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 17.5,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.textPrimary(ctx),
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             ..._languageOptions.map((item) {
               final selected = app.language == item.$1;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: selected ? AppTheme.primaryRed : AppTheme.cardBorder,
+              return Container(
+                margin: const EdgeInsets.only(bottom: 9),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppTheme.primaryRed.withValues(alpha: 0.10)
+                      : AppTheme.bg(ctx),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: selected ? AppTheme.primaryRed : AppTheme.border(ctx),
                     width: selected ? 1.5 : 1,
                   ),
                 ),
                 child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   leading: Icon(
                     Icons.language_rounded,
-                    color: selected ? AppTheme.primaryRed : Colors.white60,
+                    color: selected
+                        ? AppTheme.primaryRed
+                        : AppTheme.textSecondary(ctx),
                   ),
                   title: Text(
                     item.$2,
                     style: TextStyle(
-                      fontWeight:
-                          selected ? FontWeight.bold : FontWeight.normal,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: AppTheme.textPrimary(ctx),
                     ),
                   ),
                   trailing: selected
@@ -157,16 +217,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceDark,
+      backgroundColor: AppTheme.surface(context),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          top: 14,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
         child: StatefulBuilder(
           builder: (ctx, setModalState) => SingleChildScrollView(
@@ -174,39 +234,116 @@ class _ProfileScreenState extends State<ProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  app.t('edit_med_card_title'),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.border(ctx),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryRed.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.medical_information_rounded,
+                        color: AppTheme.primaryRed,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        app.t('edit_med_card_title'),
+                        style: TextStyle(
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textPrimary(ctx),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _nameCtrl,
                   decoration: InputDecoration(
                     labelText: app.t('full_name_label'),
+                    prefixIcon: const Icon(Icons.person_rounded),
                   ),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue:
-                      _bloodTypes.contains(_bloodType) ? _bloodType : 'O+',
-                  decoration: InputDecoration(
-                    labelText: app.t('blood_group_label'),
+                const SizedBox(height: 14),
+                Text(
+                  app.t('blood_group_label'),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.textSecondary(ctx),
+                    fontWeight: FontWeight.w600,
                   ),
-                  items: _bloodTypes
-                      .map((b) => DropdownMenuItem(value: b, child: Text(b)))
-                      .toList(),
-                  onChanged: (v) =>
-                      setModalState(() => _bloodType = v ?? 'O+'),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                GridView.count(
+                  padding: EdgeInsets.zero,
+                  crossAxisCount: 4,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 1.6,
+                  children: _bloodTypes.map((bg) {
+                    final selected = _bloodType == bg;
+                    return GestureDetector(
+                      onTap: () => setModalState(() => _bloodType = bg),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: selected
+                              ? const LinearGradient(
+                                  colors: [
+                                    AppTheme.primaryRed,
+                                    AppTheme.darkRed,
+                                  ],
+                                )
+                              : null,
+                          color: selected ? null : AppTheme.bg(ctx),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(
+                            color: selected
+                                ? AppTheme.primaryRed
+                                : AppTheme.border(ctx),
+                            width: selected ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Text(
+                          bg,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color: selected
+                                ? Colors.white
+                                : AppTheme.textPrimary(ctx),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
                 TextField(
-                  controller: _allergiesCtrl,
-                  maxLines: 2,
+                  controller: _ownerPhoneCtrl,
+                  keyboardType: TextInputType.phone,
                   decoration: InputDecoration(
-                    labelText: app.t('allergies_label'),
+                    labelText: _ownerPhoneLabel(app.language),
+                    prefixIcon: const Icon(Icons.phone_android_rounded),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -215,15 +352,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(
                     labelText: app.t('ice_contact_label'),
+                    prefixIcon: const Icon(Icons.contact_phone_rounded),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _allergiesCtrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: app.t('allergies_label'),
+                    prefixIcon: const Icon(Icons.notes_rounded),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 ElevatedButton.icon(
                   onPressed: () async {
                     await _saveMedicalId(app);
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
-                  icon: const Icon(Icons.save_rounded),
+                  icon: const Icon(Icons.save_rounded, size: 19),
                   label: Text(app.t('save_btn')),
                 ),
               ],
@@ -239,8 +386,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceDark,
-        title: Text(app.t('suggestion_dialog_title')),
+        backgroundColor: AppTheme.surface(ctx),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(
+          app.t('suggestion_dialog_title'),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            color: AppTheme.textPrimary(ctx),
+          ),
+        ),
         content: TextField(
           controller: noteCtrl,
           maxLines: 3,
@@ -263,7 +417,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               if (ctx.mounted) {
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(app.t('suggestion_sent'))),
+                  SnackBar(
+                    backgroundColor: AppTheme.accentGreen,
+                    content: Text(app.t('suggestion_sent')),
+                  ),
                 );
               }
             },
@@ -275,48 +432,106 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _portalTile({
+    required BuildContext context,
     required String title,
     required String subtitle,
     required IconData icon,
     required Color color,
     required VoidCallback onTap,
   }) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Icon(icon, color: color, size: 22),
-        ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(fontSize: 12, color: Colors.white60),
-        ),
-        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-        onTap: onTap,
-      ),
-    );
-  }
+    final isDark = AppTheme.isDark(context);
 
-  Widget _buildDeveloperCard(AppController app) {
     return Container(
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF141F31), Color(0xFF1A2840)],
+        gradient: LinearGradient(
+          colors: [
+            color.withValues(alpha: isDark ? 0.11 : 0.06),
+            AppTheme.surface(context),
+          ],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: AppTheme.accentBlue.withValues(alpha: 0.35),
+          color: color.withValues(alpha: isDark ? 0.25 : 0.22),
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: color, size: 22),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          color: AppTheme.textPrimary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: AppTheme.textSecondary(context),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDeveloperCard(BuildContext context, AppController app) {
+    final isDark = AppTheme.isDark(context);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? const [Color(0xFF121E34), Color(0xFF1A2942)]
+              : const [Color(0xFFEFF6FF), Color(0xFFFFFFFF)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppTheme.accentBlue.withValues(alpha: isDark ? 0.35 : 0.4),
         ),
       ),
       child: Row(
@@ -324,13 +539,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Container(
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: AppTheme.accentBlue.withValues(alpha: 0.16),
+              gradient: const LinearGradient(
+                colors: [AppTheme.accentBlue, AppTheme.secondaryBlue],
+              ),
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
               Icons.code_rounded,
-              color: AppTheme.accentBlue,
-              size: 24,
+              color: Colors.white,
+              size: 22,
             ),
           ),
           const SizedBox(width: 14),
@@ -340,16 +557,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Text(
                   app.t('developed_by'),
-                  style: const TextStyle(fontSize: 12, color: Colors.white60),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppTheme.textSecondary(context),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   app.t('developer_name'),
                   textDirection: TextDirection.ltr,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 16,
+                    fontSize: 15.5,
                     letterSpacing: 0.3,
+                    color: AppTheme.textPrimary(context),
                   ),
                 ),
               ],
@@ -357,8 +578,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const Icon(
             Icons.verified_rounded,
-            color: AppTheme.accentBlue,
-            size: 22,
+            color: AppTheme.secondaryBlue,
+            size: 23,
           ),
         ],
       ),
@@ -369,159 +590,254 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        MedicalIdVipCard(
-          name: _nameCtrl.text,
-          bloodType: _bloodType,
-          allergies: _allergiesCtrl.text,
-          icePhone: _icePhoneCtrl.text,
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+    return Material(
+      color: AppTheme.bg(context),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          MedicalIdVipCard(
+            name: _nameCtrl.text,
+            bloodType: _bloodType,
+            allergies: _allergiesCtrl.text,
+            ownerPhone: _ownerPhoneCtrl.text,
+            icePhone: _icePhoneCtrl.text,
+          ),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surface(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.border(context)),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _openEditMedicalSheet(app),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.edit_rounded,
+                        size: 18,
+                        color: AppTheme.primaryRed,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        app.t('edit_med_card_btn'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          color: AppTheme.textPrimary(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-          onPressed: () => _openEditMedicalSheet(app),
-          icon: const Icon(Icons.edit_rounded, size: 18),
-          label: Text(app.t('edit_med_card_btn')),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          app.t('settings_sec'),
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(
-                  Icons.language_rounded,
-                  color: AppTheme.primaryRed,
-                ),
-                title: Text(
-                  app.t('language'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
+          _sectionHeader(
+            context,
+            app.t('settings_sec'),
+            Icons.tune_rounded,
+            color: AppTheme.secondaryBlue,
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surface(context),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppTheme.border(context)),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
                   ),
-                ),
-                subtitle: Text(
-                  _languageLabel(app.language),
-                  style: const TextStyle(fontSize: 12, color: Colors.white60),
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-                onTap: () => _openLanguageSheet(app),
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
-                secondary: const Icon(
-                  Icons.vibration_rounded,
-                  color: AppTheme.primaryRed,
-                ),
-                title: Text(
-                  app.t('shake_sos_title'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                  leading: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryRed.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.language_rounded,
+                      color: AppTheme.primaryRed,
+                      size: 20,
+                    ),
                   ),
-                ),
-                subtitle: Text(
-                  app.t('shake_sos_sub'),
-                  style: const TextStyle(fontSize: 11.5, color: Colors.white60),
-                ),
-                value: _shakeSos,
-                onChanged: (v) async {
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setBool('shake_sos_enabled', v);
-                  setState(() => _shakeSos = v);
-                },
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
-                secondary: const Icon(
-                  Icons.dark_mode_rounded,
-                  color: AppTheme.accentBlue,
-                ),
-                title: Text(
-                  app.t('dark_mode'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                  title: Text(
+                    app.t('language'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.textPrimary(context),
+                    ),
                   ),
+                  subtitle: Text(
+                    _languageLabel(app.language),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary(context),
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 14,
+                    color: AppTheme.textSecondary(context),
+                  ),
+                  onTap: () => _openLanguageSheet(app),
                 ),
-                value: app.isDark,
-                onChanged: (v) => app.setDark(v),
-              ),
-            ],
+                Divider(height: 1, color: AppTheme.border(context)),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: AppTheme.primaryRed,
+                  secondary: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryRed.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.vibration_rounded,
+                      color: AppTheme.primaryRed,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(
+                    app.t('shake_sos_title'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.textPrimary(context),
+                    ),
+                  ),
+                  subtitle: Text(
+                    app.t('shake_sos_sub'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.textSecondary(context),
+                    ),
+                  ),
+                  value: _shakeSos,
+                  onChanged: (v) async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('shake_sos_enabled', v);
+                    setState(() => _shakeSos = v);
+                  },
+                ),
+                Divider(height: 1, color: AppTheme.border(context)),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: AppTheme.secondaryBlue,
+                  secondary: Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppTheme.secondaryBlue.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      app.isDark
+                          ? Icons.dark_mode_rounded
+                          : Icons.light_mode_rounded,
+                      color: AppTheme.secondaryBlue,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(
+                    app.t('dark_mode'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppTheme.textPrimary(context),
+                    ),
+                  ),
+                  value: app.isDark,
+                  onChanged: (v) => app.setDark(v),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          app.t('special_portals_sec'),
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-        const SizedBox(height: 8),
-        _portalTile(
-          title: app.t('pharmacy_portal'),
-          subtitle: app.t('pharmacy_portal_sub'),
-          icon: Icons.local_pharmacy_rounded,
-          color: AppTheme.accentGreen,
-          onTap: () => Navigator.push(
+          _sectionHeader(
             context,
-            MaterialPageRoute(builder: (_) => const PharmacyPortalScreen()),
+            app.t('special_portals_sec'),
+            Icons.dashboard_customize_rounded,
+            color: AppTheme.accentGreen,
           ),
-        ),
-        _portalTile(
-          title: app.t('nurse_portal'),
-          subtitle: app.t('nurse_portal_sub'),
-          icon: Icons.medical_information_rounded,
-          color: Colors.tealAccent,
-          onTap: () => Navigator.push(
+          _portalTile(
+            context: context,
+            title: app.t('pharmacy_portal'),
+            subtitle: app.t('pharmacy_portal_sub'),
+            icon: Icons.local_pharmacy_rounded,
+            color: AppTheme.accentGreen,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PharmacyPortalScreen()),
+            ),
+          ),
+          _portalTile(
+            context: context,
+            title: app.t('nurse_portal'),
+            subtitle: app.t('nurse_portal_sub'),
+            icon: Icons.medical_information_rounded,
+            color: const Color(0xFF14B8A6),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const NursePortalScreen()),
+            ),
+          ),
+          _portalTile(
+            context: context,
+            title: app.t('admin_panel'),
+            subtitle: app.t('admin_panel_sub'),
+            icon: Icons.shield_rounded,
+            color: AppTheme.secondaryBlue,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminScreen()),
+            ),
+          ),
+          _sectionHeader(
             context,
-            MaterialPageRoute(builder: (_) => const NursePortalScreen()),
+            app.t('contact_info_sec'),
+            Icons.info_outline_rounded,
+            color: const Color(0xFFF59E0B),
           ),
-        ),
-        _portalTile(
-          title: app.t('admin_panel'),
-          subtitle: app.t('admin_panel_sub'),
-          icon: Icons.shield_rounded,
-          color: AppTheme.accentBlue,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AdminScreen()),
+          _portalTile(
+            context: context,
+            title: app.t('send_suggestion_title'),
+            subtitle: app.t('send_suggestion_sub'),
+            icon: Icons.feedback_rounded,
+            color: const Color(0xFFF59E0B),
+            onTap: () => _openSuggestionDialog(app),
           ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          app.t('contact_info_sec'),
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
-        const SizedBox(height: 8),
-        _portalTile(
-          title: app.t('send_suggestion_title'),
-          subtitle: app.t('send_suggestion_sub'),
-          icon: Icons.feedback_rounded,
-          color: Colors.orangeAccent,
-          onTap: () => _openSuggestionDialog(app),
-        ),
-        _portalTile(
-          title: app.t('about_app'),
-          subtitle: '${app.t('developed_by')}: ${app.t('developer_name')}',
-          icon: Icons.info_rounded,
-          color: AppTheme.accentBlue,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AboutScreen()),
+          _portalTile(
+            context: context,
+            title: app.t('about_app'),
+            subtitle: '${app.t('developed_by')}: ${app.t('developer_name')}',
+            icon: Icons.info_rounded,
+            color: AppTheme.secondaryBlue,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AboutScreen()),
+            ),
           ),
-        ),
-        _buildDeveloperCard(app),
-      ],
+          _buildDeveloperCard(context, app),
+        ],
+      ),
     );
   }
 }

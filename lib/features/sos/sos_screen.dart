@@ -310,7 +310,7 @@ class _SosScreenState extends State<SosScreen>
         return GestureDetector(
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const BloodScreen()),
+            MaterialPageRoute(builder: (_) => const BloodScreen(showAppBar: true)),
           ),
           child: Container(
             margin: const EdgeInsets.only(top: 14),
@@ -751,7 +751,7 @@ class _SosScreenState extends State<SosScreen>
                   color: AppTheme.primaryRed,
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const BloodScreen()),
+                    MaterialPageRoute(builder: (_) => const BloodScreen(showAppBar: true)),
                   ),
                 ),
                 _bentoCard(

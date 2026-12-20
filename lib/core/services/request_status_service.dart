@@ -1,65 +1,122 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../localization/app_localizations.dart';
+import '../theme/app_theme.dart';
 
-class RequestStatusService {
-  static final _db = FirebaseFirestore.instance;
+class RequestStatusBadge extends StatelessWidget {
+  final String status;
+  final String? acceptedByName;
 
-  /// پاشەکەوتکردنی IDی داواکاریی بەکارهێنەر تا خۆی بتوانێت چاودێری بکات
-  static Future<void> saveMyRequest(String collection, String docId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'my_reqs_$collection';
-    final list = prefs.getStringList(key) ?? [];
-    if (!list.contains(docId)) {
-      list.insert(0, docId);
-      if (list.length > 20) list.removeLast();
-      await prefs.setStringList(key, list);
+  const RequestStatusBadge({
+    super.key,
+    required this.status,
+    this.acceptedByName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppController>();
+    final isDark = AppTheme.isDark(context);
+
+    final Color color;
+    final IconData icon;
+    final String label;
+
+    if (status == 'completed') {
+      color = AppTheme.accentGreen;
+      icon = Icons.check_circle_rounded;
+      label = app.t('status_completed');
+    } else if (status == 'accepted') {
+      color = AppTheme.accentBlue;
+      icon = Icons.lock_rounded;
+      final name = acceptedByName?.trim() ?? '';
+      label = name.isNotEmpty
+          ? '${app.t('status_accepted_badge')} • $name'
+          : app.t('status_accepted_badge');
+    } else {
+      color = Colors.orangeAccent;
+      icon = Icons.hourglass_top_rounded;
+      label = app.t('status_pending');
     }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.14 : 0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
+}
 
-  static Future<List<String>> getMyRequests(String collection) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getStringList('my_reqs_$collection') ?? [];
-  }
+class RequestProgressSteps extends StatelessWidget {
+  final String status;
 
-  /// قبووڵکردن و قفڵکردنی داواکاری بە شێوەی Transaction (کەسی تر ناتوانێت قبووڵی بکات)
-  static Future<bool> acceptRequest({
-    required String collection,
-    required String docId,
-    required String acceptedByName,
-    required String acceptedByPhone,
-  }) async {
-    final ref = _db.collection(collection).doc(docId);
+  const RequestProgressSteps({super.key, required this.status});
 
-    return _db.runTransaction<bool>((tx) async {
-      final snap = await tx.get(ref);
-      if (!snap.exists) return false;
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppController>();
 
-      final data = snap.data() ?? {};
-      final status = '${data['status'] ?? 'active'}';
+    final step2Active = status == 'accepted' || status == 'completed';
+    final step3Active = status == 'completed';
 
-      // ئەگەر پێشتر وەرگیرابێت یان تەواوبووبێت، ڕێگە نادات کەسی تر قبووڵی بکات
-      if (status == 'accepted' || status == 'completed') {
-        return false;
-      }
+    Widget step(String label, bool active, Color activeColor) {
+      return Expanded(
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              height: 4,
+              decoration: BoxDecoration(
+                color: active ? activeColor : AppTheme.border(context),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? activeColor : AppTheme.textSecondary(context),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
-      tx.update(ref, {
-        'status': 'accepted',
-        'acceptedByName': acceptedByName,
-        'acceptedByPhone': acceptedByPhone,
-        'acceptedAt': FieldValue.serverTimestamp(),
-      });
-      return true;
-    });
-  }
-
-  /// گۆڕینی دۆخی داواکاری بۆ "تەواوبوو"
-  static Future<void> markCompleted({
-    required String collection,
-    required String docId,
-  }) async {
-    await _db.collection(collection).doc(docId).update({
-      'status': 'completed',
-      'completedAt': FieldValue.serverTimestamp(),
-    });
+    return Row(
+      children: [
+        step(app.t('status_sent_step'), true, Colors.orangeAccent),
+        const SizedBox(width: 6),
+        step(app.t('status_accepted_step'), step2Active, AppTheme.accentBlue),
+        const SizedBox(width: 6),
+        step(app.t('status_completed'), step3Active, AppTheme.accentGreen),
+      ],
+    );
   }
 }
