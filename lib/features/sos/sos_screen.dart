@@ -294,6 +294,8 @@ class _SosScreenState extends State<SosScreen>
   }
 
   Widget _urgentBloodBanner(AppController app) {
+    final isDark = AppTheme.isDark(context);
+
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('blood_requests')
@@ -310,7 +312,9 @@ class _SosScreenState extends State<SosScreen>
         return GestureDetector(
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const BloodScreen(showAppBar: true)),
+            MaterialPageRoute(
+              builder: (_) => const BloodScreen(showAppBar: true),
+            ),
           ),
           child: Container(
             margin: const EdgeInsets.only(top: 14),
@@ -318,19 +322,24 @@ class _SosScreenState extends State<SosScreen>
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  AppTheme.primaryRed.withValues(alpha: 0.22),
-                  AppTheme.surfaceDark,
+                  AppTheme.primaryRed.withValues(alpha: isDark ? 0.22 : 0.12),
+                  AppTheme.surface(context),
                 ],
               ),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: AppTheme.primaryRed.withValues(alpha: 0.5),
+                color: AppTheme.primaryRed.withValues(
+                  alpha: isDark ? 0.5 : 0.35,
+                ),
               ),
             ),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.primaryRed,
                     borderRadius: BorderRadius.circular(10),
@@ -351,16 +360,16 @@ class _SosScreenState extends State<SosScreen>
                     '${app.t('urgent_blood_banner')}${hospital.isNotEmpty ? ' • $hospital' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: AppTheme.textPrimary(context),
                       fontWeight: FontWeight.w700,
                       fontSize: 12.5,
                     ),
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_ios_rounded,
-                  color: Colors.white70,
+                  color: AppTheme.textSecondary(context),
                   size: 13,
                 ),
               ],
@@ -378,6 +387,8 @@ class _SosScreenState extends State<SosScreen>
     required Color color,
     required VoidCallback onTap,
   }) {
+    final isDark = AppTheme.isDark(context);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -388,15 +399,15 @@ class _SosScreenState extends State<SosScreen>
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                color.withValues(alpha: 0.14),
-                AppTheme.surfaceDark,
+                color.withValues(alpha: isDark ? 0.14 : 0.11),
+                AppTheme.surface(context),
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: color.withValues(alpha: 0.28),
+              color: color.withValues(alpha: isDark ? 0.28 : 0.24),
               width: 1,
             ),
           ),
@@ -410,7 +421,7 @@ class _SosScreenState extends State<SosScreen>
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.2),
+                      color: color.withValues(alpha: isDark ? 0.2 : 0.14),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(icon, color: color, size: 24),
@@ -418,7 +429,8 @@ class _SosScreenState extends State<SosScreen>
                   Icon(
                     Icons.north_east_rounded,
                     size: 16,
-                    color: Colors.white.withValues(alpha: 0.35),
+                    color: AppTheme.textSecondary(context)
+                        .withValues(alpha: 0.55),
                   ),
                 ],
               ),
@@ -429,10 +441,10 @@ class _SosScreenState extends State<SosScreen>
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 14,
-                      color: Colors.white,
+                      color: AppTheme.textPrimary(context),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -443,7 +455,7 @@ class _SosScreenState extends State<SosScreen>
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: color.withValues(alpha: 0.9),
+                      color: color.withValues(alpha: isDark ? 0.9 : 1.0),
                     ),
                   ),
                 ],
@@ -457,6 +469,7 @@ class _SosScreenState extends State<SosScreen>
 
   Widget _buildLiveSosStatus(AppController app) {
     if (_activeSosId == null) return const SizedBox.shrink();
+    final isDark = AppTheme.isDark(context);
 
     return StreamBuilder<DocumentSnapshot>(
       stream: FirebaseFirestore.instance
@@ -482,7 +495,7 @@ class _SosScreenState extends State<SosScreen>
               app.t('sos_resolved')
             ),
           _ => (
-              Colors.orange,
+              isDark ? Colors.orange : Colors.orange.shade800,
               Icons.hourglass_top_rounded,
               app.t('sos_pending')
             ),
@@ -492,7 +505,7 @@ class _SosScreenState extends State<SosScreen>
           margin: const EdgeInsets.only(top: 14),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.14),
+            color: color.withValues(alpha: isDark ? 0.14 : 0.10),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: color),
           ),
@@ -508,11 +521,13 @@ class _SosScreenState extends State<SosScreen>
               ),
               if (status == 'resolved')
                 IconButton(
-                  icon: const Icon(Icons.close, size: 18),
+                  icon: Icon(Icons.close, size: 18, color: color),
                   onPressed: () async {
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.remove('active_sos_id');
-                    setState(() => _activeSosId = null);
+                    if (mounted) {
+                      setState(() => _activeSosId = null);
+                    }
                   },
                 ),
             ],
@@ -525,10 +540,14 @@ class _SosScreenState extends State<SosScreen>
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
+    final isDark = AppTheme.isDark(context);
     final isUnlocked = _isSosUnlocked;
+    final videoBtnColor = isUnlocked
+        ? (isDark ? AppTheme.accentGreen : Colors.green.shade700)
+        : (isDark ? Colors.orange : Colors.orange.shade800);
 
     return Material(
-      color: AppTheme.bgDark,
+      color: AppTheme.bg(context),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
         child: Column(
@@ -538,7 +557,7 @@ class _SosScreenState extends State<SosScreen>
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _incidentTypes.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   final item = _incidentTypes[index];
                   final selected = _incidentKey == item.$1;
@@ -549,11 +568,13 @@ class _SosScreenState extends State<SosScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
                         color: selected
-                            ? item.$3.withValues(alpha: 0.2)
-                            : AppTheme.surfaceDark,
+                            ? item.$3.withValues(alpha: isDark ? 0.2 : 0.12)
+                            : AppTheme.surface(context),
                         borderRadius: BorderRadius.circular(22),
                         border: Border.all(
-                          color: selected ? item.$3 : AppTheme.cardBorder,
+                          color: selected
+                              ? item.$3
+                              : AppTheme.border(context),
                           width: selected ? 1.5 : 1,
                         ),
                       ),
@@ -562,13 +583,17 @@ class _SosScreenState extends State<SosScreen>
                           Icon(
                             item.$2,
                             size: 16,
-                            color: selected ? item.$3 : Colors.white54,
+                            color: selected
+                                ? item.$3
+                                : AppTheme.textSecondary(context),
                           ),
                           const SizedBox(width: 6),
                           Text(
                             app.t(item.$1),
                             style: TextStyle(
-                              color: selected ? Colors.white : Colors.white60,
+                              color: selected
+                                  ? AppTheme.textPrimary(context)
+                                  : AppTheme.textSecondary(context),
                               fontWeight:
                                   selected ? FontWeight.w800 : FontWeight.w500,
                               fontSize: 12.5,
@@ -596,9 +621,10 @@ class _SosScreenState extends State<SosScreen>
                   children: [
                     AnimatedBuilder(
                       animation: _pulseCtrl,
-                      builder: (_, __) {
+                      builder: (_, _) {
                         final size = 164 + (_pulseCtrl.value * 66);
-                        final opacity = (1 - _pulseCtrl.value) * 0.35;
+                        final opacity =
+                            (1 - _pulseCtrl.value) * (isDark ? 0.35 : 0.24);
                         return Container(
                           width: size,
                           height: size,
@@ -618,8 +644,8 @@ class _SosScreenState extends State<SosScreen>
                         strokeWidth: 6,
                         backgroundColor:
                             AppTheme.primaryRed.withValues(alpha: 0.16),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          Colors.white,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isDark ? Colors.white : AppTheme.primaryRed,
                         ),
                       ),
                     ),
@@ -639,7 +665,9 @@ class _SosScreenState extends State<SosScreen>
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: AppTheme.primaryRed.withValues(alpha: 0.55),
+                            color: AppTheme.primaryRed.withValues(
+                              alpha: isDark ? 0.55 : 0.35,
+                            ),
                             blurRadius: 36,
                             spreadRadius: 4,
                           ),
@@ -696,13 +724,15 @@ class _SosScreenState extends State<SosScreen>
                 ),
                 decoration: BoxDecoration(
                   color: isUnlocked
-                      ? AppTheme.accentGreen.withValues(alpha: 0.16)
-                      : AppTheme.surfaceDark,
+                      ? AppTheme.accentGreen.withValues(
+                          alpha: isDark ? 0.16 : 0.10,
+                        )
+                      : AppTheme.surface(context),
                   borderRadius: BorderRadius.circular(30),
                   border: Border.all(
                     color: isUnlocked
-                        ? AppTheme.accentGreen
-                        : Colors.orange.withValues(alpha: 0.7),
+                        ? videoBtnColor
+                        : videoBtnColor.withValues(alpha: 0.7),
                   ),
                 ),
                 child: Row(
@@ -712,7 +742,7 @@ class _SosScreenState extends State<SosScreen>
                       isUnlocked
                           ? Icons.verified_rounded
                           : Icons.videocam_rounded,
-                      color: isUnlocked ? AppTheme.accentGreen : Colors.orange,
+                      color: videoBtnColor,
                       size: 18,
                     ),
                     const SizedBox(width: 8),
@@ -721,8 +751,7 @@ class _SosScreenState extends State<SosScreen>
                           ? app.t('video_recorded')
                           : app.t('record_live_video'),
                       style: TextStyle(
-                        color:
-                            isUnlocked ? AppTheme.accentGreen : Colors.orange,
+                        color: videoBtnColor,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
                       ),
@@ -751,7 +780,9 @@ class _SosScreenState extends State<SosScreen>
                   color: AppTheme.primaryRed,
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const BloodScreen(showAppBar: true)),
+                    MaterialPageRoute(
+                      builder: (_) => const BloodScreen(showAppBar: true),
+                    ),
                   ),
                 ),
                 _bentoCard(
@@ -770,7 +801,7 @@ class _SosScreenState extends State<SosScreen>
                   title: app.t('home_nurse'),
                   badgeText: app.t('request_service_badge'),
                   icon: Icons.medical_services_rounded,
-                  color: Colors.cyanAccent,
+                  color: isDark ? Colors.cyanAccent : const Color(0xFF0891B2),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
