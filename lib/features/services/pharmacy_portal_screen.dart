@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/services/push_sender_service.dart';
 import '../../core/services/request_status_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/request_status_badge.dart';
@@ -791,6 +793,18 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
       });
       return true;
     });
+
+    if (accepted) {
+      final reqData = doc.data() as Map<String, dynamic>?;
+      final requesterToken = '${reqData?['requesterFcmToken'] ?? ''}';
+      unawaited(
+        PushSenderService.sendAcceptedAlertToRequester(
+          requesterFcmToken: requesterToken,
+          title: '✅ داواکاریی دەرمانەکەت وەرگیرا!',
+          message: 'سەیدەلیەی $pharmacyName قبووڵی کرد • مۆبایل: $pharmacyPhone',
+        ),
+      );
+    }
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

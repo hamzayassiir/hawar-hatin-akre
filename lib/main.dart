@@ -87,6 +87,24 @@ class HawarhatinAkreApp extends StatelessWidget {
   }
 }
 
+class _ResponsivePage extends StatelessWidget {
+  final Widget child;
+  final double maxWidth;
+
+  const _ResponsivePage({required this.child, this.maxWidth = 760});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: SizedBox.expand(child: child),
+      ),
+    );
+  }
+}
+
 class MainShellScreen extends StatefulWidget {
   const MainShellScreen({super.key});
 
@@ -98,12 +116,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
   int _index = 0;
   bool _showOnboarding = false;
 
+  // نەخشە پڕ بە شاشە دەبێت؛ شاشەکانی تر لەسەر تابلێت/ئایپاد تا 760px فراوان و ڕێک دەبن
   final List<Widget> _screens = const [
-    SosScreen(),
-    BloodScreen(),
+    _ResponsivePage(child: SosScreen()),
+    _ResponsivePage(child: BloodScreen()),
     AkreMapScreen(),
-    ServicesScreen(),
-    ProfileScreen(),
+    _ResponsivePage(child: ServicesScreen()),
+    _ResponsivePage(child: ProfileScreen()),
   ];
 
   @override
@@ -213,98 +232,111 @@ class _MainShellScreenState extends State<MainShellScreen> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Column(
-            children: [
-              const OfflineBanner(),
-              const CityAlertBanner(),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 78),
-                  child: IndexedStack(index: _index, children: _screens),
-                ),
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          const CityAlertBanner(),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 78),
+              child: IndexedStack(
+                index: _index,
+                sizing: StackFit.expand,
+                children: _screens,
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppTheme.surfaceDark.withValues(alpha: 0.82)
-                      : Colors.white.withValues(alpha: 0.90),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.black.withValues(alpha: 0.08),
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
                     ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: List.generate(navItems.length, (i) {
-                    final selected = _index == i;
-                    final item = navItems[i];
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _index = i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 240),
-                        curve: Curves.easeOutCubic,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: selected ? 14 : 11,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppTheme.primaryRed.withValues(alpha: 0.18)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              item.$1,
-                              size: 22,
-                              color: selected
-                                  ? AppTheme.primaryRed
-                                  : (isDark ? Colors.white54 : Colors.black54),
-                            ),
-                            if (selected) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                item.$2,
-                                style: const TextStyle(
-                                  color: AppTheme.primaryRed,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppTheme.surfaceDark.withValues(alpha: 0.82)
+                          : Colors.white.withValues(alpha: 0.90),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.08),
+                        width: 1,
                       ),
-                    );
-                  }),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isDark ? 0.45 : 0.12,
+                          ),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: List.generate(navItems.length, (i) {
+                        final selected = _index == i;
+                        final item = navItems[i];
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _index = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOutCubic,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: selected ? 14 : 11,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? AppTheme.primaryRed.withValues(alpha: 0.18)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  item.$1,
+                                  size: 22,
+                                  color: selected
+                                      ? AppTheme.primaryRed
+                                      : (isDark
+                                          ? Colors.white54
+                                          : Colors.black54),
+                                ),
+                                if (selected) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    item.$2,
+                                    style: const TextStyle(
+                                      color: AppTheme.primaryRed,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
                 ),
               ),
             ),

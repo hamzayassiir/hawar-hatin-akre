@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/akre_constants.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/services/notification_service.dart';
+import '../../core/services/push_sender_service.dart';
 import '../../core/services/request_status_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/request_status_badge.dart';
@@ -254,22 +257,37 @@ class _MedicineRequestScreenState extends State<MedicineRequestScreen> {
 
     setState(() => _sending = true);
     try {
-      final docRef = await FirebaseFirestore.instance
-          .collection('medicine_requests')
-          .add({
-        'medicineName': _medNameCtrl.text.trim().isEmpty
-            ? _tr(app, 'rx_fallback')
-            : _medNameCtrl.text.trim(),
-        'notes': _notesCtrl.text.trim(),
-        'area': _selectedArea,
-        'imageBase64': _imageBase64,
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      final medicineName = _medNameCtrl.text.trim().isEmpty
+          ? _tr(app, 'rx_fallback')
+          : _medNameCtrl.text.trim();
+      final area = _selectedArea;
+      final fcmToken = await NotificationService.instance.getFcmToken();
+      final deviceId = await NotificationService.instance.getDeviceId();
+
+      final docRef =
+          FirebaseFirestore.instance.collection('medicine_requests').doc();
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('active_med_req_id', docRef.id);
       await RequestStatusService.saveMyRequest('medicine_requests', docRef.id);
+
+      await docRef.set({
+        'medicineName': medicineName,
+        'notes': _notesCtrl.text.trim(),
+        'area': area,
+        'imageBase64': _imageBase64,
+        'status': 'pending',
+        'requesterFcmToken': fcmToken ?? '',
+        'senderDeviceId': deviceId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      unawaited(
+        PushSenderService.sendMedicineRequestToPharmacies(
+          medicineName: medicineName,
+          area: area,
+        ),
+      );
 
       if (mounted) {
         setState(() {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/akre_constants.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/services/notification_service.dart';
+import '../../core/services/push_sender_service.dart';
 import '../../core/services/request_status_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/request_status_badge.dart';
@@ -22,7 +25,7 @@ class BloodScreen extends StatefulWidget {
 class _BloodScreenState extends State<BloodScreen> {
   int _activeTab = 0; // 0 = Requests, 1 = Donors
   String _selectedBloodFilter = 'ALL';
-  String _selectedAreaFilter = 'ALL';
+  final String _selectedAreaFilter = 'ALL';
   String _searchQuery = '';
   Set<String> _myRequestIds = {};
 
@@ -114,7 +117,11 @@ class _BloodScreenState extends State<BloodScreen> {
     );
   }
 
-  Future<void> _openAcceptBloodDialog(String docId, AppController app) async {
+  Future<void> _openAcceptBloodDialog(
+    String docId,
+    String requesterFcmToken,
+    AppController app,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
     final nameCtrl = TextEditingController(
       text: prefs.getString('med_name') ?? '',
@@ -178,6 +185,16 @@ class _BloodScreenState extends State<BloodScreen> {
                 acceptedByPhone: phone,
               );
 
+              if (ok) {
+                unawaited(
+                  PushSenderService.sendAcceptedAlertToRequester(
+                    requesterFcmToken: requesterFcmToken,
+                    title: '✅ داواکاریی خوێنەکەت وەرگیرا!',
+                    message: '$name داواکارییەکەی قبووڵ کرد • مۆبایل: $phone',
+                  ),
+                );
+              }
+
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
 
@@ -206,6 +223,7 @@ class _BloodScreenState extends State<BloodScreen> {
     final phoneCtrl = TextEditingController();
     String selectedBlood = 'O+';
     String selectedArea = AkreConstants.akreAreas.first;
+    bool submitting = false;
 
     showModalBottomSheet(
       context: context,
@@ -312,32 +330,63 @@ class _BloodScreenState extends State<BloodScreen> {
                 ),
                 const SizedBox(height: 18),
                 ElevatedButton.icon(
-                  onPressed: () async {
-                    if (hospitalCtrl.text.trim().isEmpty ||
-                        phoneCtrl.text.trim().isEmpty) {
-                      return;
-                    }
-                    final docRef = await FirebaseFirestore.instance
-                        .collection('blood_requests')
-                        .add({
-                      'blood': selectedBlood,
-                      'area': selectedArea,
-                      'hospital': hospitalCtrl.text.trim(),
-                      'phone': phoneCtrl.text.trim(),
-                      'status': 'active',
-                      'createdAt': FieldValue.serverTimestamp(),
-                    });
-                    await RequestStatusService.saveMyRequest(
-                      'blood_requests',
-                      docRef.id,
-                    );
-                    if (mounted) {
-                      setState(() => _myRequestIds.add(docRef.id));
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          final hospital = hospitalCtrl.text.trim();
+                          final phone = phoneCtrl.text.trim();
+                          if (hospital.isEmpty || phone.isEmpty) {
+                            return;
+                          }
+
+                          setModalState(() => submitting = true);
+                          try {
+                            final fcmToken =
+                                await NotificationService.instance.getFcmToken();
+                            final deviceId =
+                                await NotificationService.instance.getDeviceId();
+                            final docRef = FirebaseFirestore.instance
+                                .collection('blood_requests')
+                                .doc();
+
+                            await RequestStatusService.saveMyRequest(
+                              'blood_requests',
+                              docRef.id,
+                            );
+
+                            await docRef.set({
+                              'blood': selectedBlood,
+                              'area': selectedArea,
+                              'hospital': hospital,
+                              'phone': phone,
+                              'status': 'active',
+                              'requesterFcmToken': fcmToken ?? '',
+                              'senderDeviceId': deviceId,
+                              'createdAt': FieldValue.serverTimestamp(),
+                            });
+
+                            unawaited(
+                              PushSenderService.sendBloodRequestAlert(
+                                bloodGroup: selectedBlood,
+                                hospital: hospital,
+                                area: selectedArea,
+                              ),
+                            );
+
+                            if (mounted) {
+                              setState(() => _myRequestIds.add(docRef.id));
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          } finally {
+                            if (ctx.mounted) {
+                              setModalState(() => submitting = false);
+                            }
+                          }
+                        },
                   icon: const Icon(Icons.send_rounded, size: 18),
-                  label: Text(app.t('publish_btn')),
+                  label: Text(
+                    submitting ? app.t('sending') : app.t('publish_btn'),
+                  ),
                 ),
               ],
             ),
@@ -641,6 +690,7 @@ class _BloodScreenState extends State<BloodScreen> {
     final status = '${data['status'] ?? 'active'}';
     final acceptedByName = '${data['acceptedByName'] ?? ''}'.trim();
     final acceptedByPhone = '${data['acceptedByPhone'] ?? ''}'.trim();
+    final requesterFcmToken = '${data['requesterFcmToken'] ?? ''}'.trim();
     final isLocked = status == 'accepted' || status == 'completed';
     final isMyRequest = _myRequestIds.contains(doc.id);
     final isDark = AppTheme.isDark(context);
@@ -853,7 +903,11 @@ class _BloodScreenState extends State<BloodScreen> {
                   ),
                   onPressed: isLocked
                       ? null
-                      : () => _openAcceptBloodDialog(doc.id, app),
+                      : () => _openAcceptBloodDialog(
+                            doc.id,
+                            requesterFcmToken,
+                            app,
+                          ),
                   icon: Icon(
                     isLocked
                         ? Icons.lock_rounded

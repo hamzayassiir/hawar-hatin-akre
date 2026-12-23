@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- ڕێگەپێدانە سەرەکییەکان بۆ هاوار هاتن - ئاکرێ -->
+    <!-- ڕێگەپێدانە سەرەکییەکان -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- پێویستن بۆ بیرخەرەوەی حەب و دەرمان لە کاتی ورد و دوای ڕیستارت -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:label="هاوار هاتن - ئاکرێ"
@@ -34,13 +40,32 @@
             </intent-filter>
         </activity>
 
-        <!-- پێویستە بۆ Flutter v2 embedding -->
+        <!-- کەناڵی نۆتیفیکەیشنی بەپەلە هاوتا لەگەڵ NotificationService -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="hawarhatin_emergency_channel" />
+
+        <!-- Receiverـەکان بۆ کارکردنی بیرخەرەوەی دەرمان لە باکگراوند و دوای ڕیستارت -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
 
-    <!-- پێویستە بۆ کارکردنی پەیوەندی (tel)، گووگڵ ماپس (https) و url_launcher لە ئەندرۆید 11 و سەرووتر -->
+    <!-- پێویستە بۆ کارکردنی پەیوەندی (tel) و گووگڵ ماپس (https) لە ئەندرۆید 11 و سەرووتر -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
