@@ -51,7 +51,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
           visibility: NotificationVisibility.public,
           icon: '@mipmap/ic_launcher',
         ),
-        iOS: DarwinNotificationDetails(
+       iOS: DarwinNotificationDetails(
           presentAlert: true,
           presentBadge: true,
           presentSound: true,
@@ -186,6 +186,8 @@ class NotificationService {
     });
 
     await _fcm.subscribeToTopic('akre_all');
+    await _fcm.subscribeToTopic('blood_alerts_akre');
+
     final prefs = await SharedPreferences.getInstance();
     final savedBlood = prefs.getString('med_blood');
     if (savedBlood != null && savedBlood.isNotEmpty) {

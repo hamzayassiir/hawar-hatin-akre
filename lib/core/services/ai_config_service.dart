@@ -1,5 +1,6 @@
 ﻿import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class AiConfigService {
@@ -7,9 +8,9 @@ class AiConfigService {
   static List<String>? _cachedModels;
 
   static const List<String> _fallbackModels = [
-    'models/gemini-2.5-flash',
-    'models/gemini-2.5-flash-lite',
-    'models/gemini-2.0-flash',
+    'models/gemini-3.5-flash-lite',
+    'models/gemini-flash-lite-latest',
+    'models/gemini-flash-latest',
   ];
 
   static void clearCache() {
@@ -26,13 +27,16 @@ class AiConfigService {
           .collection('app_config')
           .doc('ai')
           .get()
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 15));
       final key = '${doc.data()?['geminiApiKey'] ?? ''}'.trim();
       if (key.isNotEmpty) {
         _cachedKey = key;
         return key;
       }
-    } catch (_) {}
+      debugPrint('AiConfigService: geminiApiKey is empty in app_config/ai');
+    } catch (e) {
+      debugPrint('AiConfigService getApiKey error: $e');
+    }
     return '';
   }
 
@@ -42,7 +46,6 @@ class AiConfigService {
     return 'models/$trimmed';
   }
 
-  /// هەموو مۆدێلە چالاکەکانی Gemini دەهێنێت کە پشتگیری generateContent دەکەن
   static Future<List<String>> getAvailableModels(String apiKey) async {
     if (_cachedModels != null && _cachedModels!.isNotEmpty) {
       return _cachedModels!;
@@ -53,7 +56,7 @@ class AiConfigService {
       final url = Uri.parse(
         'https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey',
       );
-      final res = await http.get(url).timeout(const Duration(seconds: 10));
+      final res = await http.get(url).timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         final list = (data['models'] as List? ?? []);
@@ -78,19 +81,18 @@ class AiConfigService {
             liveModels.add(_normalizeModel(name));
           }
         }
+      } else {
+        debugPrint(
+          'AiConfigService models status ${res.statusCode}: ${res.body}',
+        );
       }
-    } catch (_) {}
-
-    // سەرەتا مۆدێلە خێراکانی flash دادەنێت
-    liveModels.sort((a, b) {
-      final aFlash = a.toLowerCase().contains('flash') ? 0 : 1;
-      final bFlash = b.toLowerCase().contains('flash') ? 0 : 1;
-      return aFlash.compareTo(bFlash);
-    });
+    } catch (e) {
+      debugPrint('AiConfigService getAvailableModels error: $e');
+    }
 
     final merged = [
-      ...liveModels,
       ..._fallbackModels,
+      ...liveModels,
     ].toSet().toList();
 
     _cachedModels = merged;
@@ -110,7 +112,7 @@ class AiConfigService {
     final encodedBody = jsonEncode(bodyMap);
     http.Response? lastRes;
 
-    for (int i = 0; i < candidateModels.length && i < 6; i++) {
+    for (int i = 0; i < candidateModels.length && i < 5; i++) {
       final model = _normalizeModel(candidateModels[i]);
       final url = Uri.parse(
         'https://generativelanguage.googleapis.com/v1beta/$model:generateContent?key=$apiKey',
@@ -121,12 +123,13 @@ class AiConfigService {
             headers: {'Content-Type': 'application/json'},
             body: encodedBody,
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 45));
 
       lastRes = res;
       if (res.statusCode == 200) return res;
 
-      // ئەگەر ٤٠٤ یان ٥٠٣ یان ٤٢٩ بوو، یەکسەر دەچێتە سەر مۆدێلی داهاتوو
+      debugPrint('AiConfigService [$model] failed (${res.statusCode}): ${res.body}');
+
       if (res.statusCode == 404 ||
           res.statusCode == 503 ||
           res.statusCode == 429) {

@@ -6,10 +6,9 @@ import 'notification_service.dart';
 class PushSenderService {
   PushSenderService._();
 
-  // لێرە لینکەکە و کلیلە نهێنییەکەی Cloudflare Worker دابنێ
   static const String _workerUrl =
-      'https://hawarhatin-push.hamzayassr6.workers.dev/';
-  static const String _apiSecret = 'HawarAkre2026Secret99';
+      'https://hawarhatin-push.hamzayassr6.workers.dev';
+  static const String _apiSecret = r'HawarAkre2026Secret99';
 
   static Future<void> _send({
     required String targetType,
@@ -44,7 +43,7 @@ class PushSenderService {
     }
   }
 
-  /// ١. ناردنی ئاگادارکردنەوەی داواکاریی خوێن بۆ هەموو خەڵکی ئاکرێ (بێ ئەوەی بۆ خۆت بگەڕێتەوە)
+  /// ١. ناردنی ئاگادارکردنەوەی داواکاریی خوێن بۆ هەموو خەڵکی ئاکرێ
   static Future<void> sendBloodRequestAlert({
     required String bloodGroup,
     required String hospital,
@@ -56,7 +55,7 @@ class PushSenderService {
       title: '🩸 داواکاریی بەپەلەی خوێن ($bloodGroup)',
       message: 'پێویستمان بە گرووپی $bloodGroup هەیە لە $hospital - $area',
       type: 'blood_request',
-      dataOnlyAndroid: true,
+      dataOnlyAndroid: false,
     );
   }
 

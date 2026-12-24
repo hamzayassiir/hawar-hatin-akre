@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,16 +114,229 @@ class _ProfileScreenState extends State<ProfileScreen> {
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: color.withValues(alpha: 0.25)),
             ),
-            child: Icon(icon, size: 16, color: color),
+            child: Icon(icon, size: 15, color: color),
           ),
-          const SizedBox(width: 9),
+          const SizedBox(width: 10),
           Text(
             title,
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 15.5,
+              letterSpacing: 0.2,
               color: AppTheme.textPrimary(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modernSettingRow({
+    required BuildContext context,
+    required IconData icon,
+    required List<Color> iconGradient,
+    required String title,
+    String? subtitle,
+    required Widget trailing,
+    VoidCallback? onTap,
+  }) {
+    final isDark = AppTheme.isDark(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      iconGradient.first.withValues(alpha: isDark ? 0.28 : 0.16),
+                      iconGradient.last.withValues(alpha: isDark ? 0.12 : 0.08),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: iconGradient.first.withValues(alpha: 0.30),
+                  ),
+                ),
+                child: Icon(icon, color: iconGradient.first, size: 20),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.2,
+                        color: AppTheme.textPrimary(context),
+                      ),
+                    ),
+                    if (subtitle != null && subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.8,
+                          height: 1.25,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              trailing,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModernSettingsCard(BuildContext context, AppController app) {
+    final isDark = AppTheme.isDark(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? const [Color(0xFF141C2B), Color(0xFF0F1623)]
+              : [AppTheme.surface(context), AppTheme.surface(context)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : AppTheme.border(context),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          _modernSettingRow(
+            context: context,
+            icon: Icons.language_rounded,
+            iconGradient: const [AppTheme.primaryRed, Color(0xFFFB7185)],
+            title: app.t('language'),
+            subtitle: _languageLabel(app.language),
+            onTap: () => _openLanguageSheet(app),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryRed.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppTheme.primaryRed.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    app.language.name.toUpperCase().substring(0, 2),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.primaryRed,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 11,
+                    color: AppTheme.primaryRed,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Divider(
+            height: 1,
+            indent: 68,
+            endIndent: 16,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : AppTheme.border(context),
+          ),
+          _modernSettingRow(
+            context: context,
+            icon: Icons.vibration_rounded,
+            iconGradient: const [Color(0xFFF43F5E), Color(0xFFFB923C)],
+            title: app.t('shake_sos_title'),
+            subtitle: app.t('shake_sos_sub'),
+            onTap: () async {
+              final next = !_shakeSos;
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setBool('shake_sos_enabled', next);
+              setState(() => _shakeSos = next);
+            },
+            trailing: Transform.scale(
+              scale: 0.88,
+              child: CupertinoSwitch(
+                value: _shakeSos,
+                activeTrackColor: AppTheme.primaryRed,
+                inactiveTrackColor: isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : Colors.black.withValues(alpha: 0.14),
+                onChanged: (v) async {
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('shake_sos_enabled', v);
+                  setState(() => _shakeSos = v);
+                },
+              ),
+            ),
+          ),
+          Divider(
+            height: 1,
+            indent: 68,
+            endIndent: 16,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : AppTheme.border(context),
+          ),
+          _modernSettingRow(
+            context: context,
+            icon: app.isDark
+                ? Icons.dark_mode_rounded
+                : Icons.light_mode_rounded,
+            iconGradient: const [AppTheme.secondaryBlue, Color(0xFF38BDF8)],
+            title: app.t('dark_mode'),
+            onTap: () => app.setDark(!app.isDark),
+            trailing: Transform.scale(
+              scale: 0.88,
+              child: CupertinoSwitch(
+                value: app.isDark,
+                activeTrackColor: AppTheme.secondaryBlue,
+                inactiveTrackColor: isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : Colors.black.withValues(alpha: 0.14),
+                onChanged: (v) => app.setDark(v),
+              ),
             ),
           ),
         ],
@@ -589,6 +803,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
+    final isDark = AppTheme.isDark(context);
 
     return Material(
       color: AppTheme.bg(context),
@@ -605,27 +820,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 12),
           Container(
             decoration: BoxDecoration(
-              color: AppTheme.surface(context),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.border(context)),
+              gradient: LinearGradient(
+                colors: isDark
+                    ? const [Color(0xFF172033), Color(0xFF111827)]
+                    : [AppTheme.surface(context), AppTheme.surface(context)],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppTheme.primaryRed.withValues(alpha: 0.28),
+              ),
             ),
             child: Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 onTap: () => _openEditMedicalSheet(app),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  padding: const EdgeInsets.symmetric(vertical: 13.5),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.edit_rounded,
-                        size: 18,
-                        color: AppTheme.primaryRed,
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryRed.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.edit_rounded,
+                          size: 16,
+                          color: AppTheme.primaryRed,
+                        ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 9),
                       Text(
                         app.t('edit_med_card_btn'),
                         style: TextStyle(
@@ -646,131 +874,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Icons.tune_rounded,
             color: AppTheme.secondaryBlue,
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: AppTheme.surface(context),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppTheme.border(context)),
-            ),
-            child: Column(
-              children: [
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
-                  leading: Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryRed.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.language_rounded,
-                      color: AppTheme.primaryRed,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    app.t('language'),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      color: AppTheme.textPrimary(context),
-                    ),
-                  ),
-                  subtitle: Text(
-                    _languageLabel(app.language),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary(context),
-                    ),
-                  ),
-                  trailing: Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 14,
-                    color: AppTheme.textSecondary(context),
-                  ),
-                  onTap: () => _openLanguageSheet(app),
-                ),
-                Divider(height: 1, color: AppTheme.border(context)),
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: AppTheme.primaryRed,
-                  secondary: Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryRed.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.vibration_rounded,
-                      color: AppTheme.primaryRed,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    app.t('shake_sos_title'),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      color: AppTheme.textPrimary(context),
-                    ),
-                  ),
-                  subtitle: Text(
-                    app.t('shake_sos_sub'),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppTheme.textSecondary(context),
-                    ),
-                  ),
-                  value: _shakeSos,
-                  onChanged: (v) async {
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('shake_sos_enabled', v);
-                    setState(() => _shakeSos = v);
-                  },
-                ),
-                Divider(height: 1, color: AppTheme.border(context)),
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: AppTheme.secondaryBlue,
-                  secondary: Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: AppTheme.secondaryBlue.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      app.isDark
-                          ? Icons.dark_mode_rounded
-                          : Icons.light_mode_rounded,
-                      color: AppTheme.secondaryBlue,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    app.t('dark_mode'),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      color: AppTheme.textPrimary(context),
-                    ),
-                  ),
-                  value: app.isDark,
-                  onChanged: (v) => app.setDark(v),
-                ),
-              ],
-            ),
-          ),
+          _buildModernSettingsCard(context, app),
           _sectionHeader(
             context,
             app.t('special_portals_sec'),
