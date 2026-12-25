@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -148,28 +149,37 @@ class _SosScreenState extends State<SosScreen>
 
   Future<String?> _uploadVideoToCloudinary(XFile videoFile) async {
     final uri = Uri.parse(
-      'https://api.cloudinary.com/v1_1/$_cloudinaryCloudName/video/upload',
+      'https://api.cloudinary.com/v1_1/$_cloudinaryCloudName/auto/upload',
     );
-    final bytes = await videoFile.readAsBytes();
     final isMov = videoFile.name.toLowerCase().endsWith('.mov');
     final fileName =
         'sos_${DateTime.now().millisecondsSinceEpoch}.${isMov ? 'mov' : 'mp4'}';
 
+    final multipartFile = kIsWeb
+        ? http.MultipartFile.fromBytes(
+            'file',
+            await videoFile.readAsBytes(),
+            filename: fileName,
+          )
+        : await http.MultipartFile.fromPath(
+            'file',
+            videoFile.path,
+            filename: fileName,
+          );
+
     final request = http.MultipartRequest('POST', uri)
       ..fields['upload_preset'] = _cloudinaryUploadPreset
       ..fields['folder'] = 'hawar_hatin_sos'
-      ..files.add(
-        http.MultipartFile.fromBytes('file', bytes, filename: fileName),
-      );
+      ..files.add(multipartFile);
 
-    final streamed = await request.send().timeout(const Duration(seconds: 35));
+    final streamed = await request.send().timeout(const Duration(seconds: 120));
     final response = await http.Response.fromStream(streamed);
 
     if (response.statusCode == 200 || response.statusCode == 201) {
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = jsonDecode(response.body) as Map;
       return data['secure_url'] as String?;
     }
-    throw Exception('Cloudinary upload failed: ${response.statusCode}');
+    throw Exception('Cloudinary ${response.statusCode}: ${response.body}');
   }
 
   void _startHold() {
@@ -216,7 +226,12 @@ class _SosScreenState extends State<SosScreen>
           permission == LocationPermission.deniedForever) {
         return null;
       }
-      return await Geolocator.getCurrentPosition();
+      try {
+        return await Geolocator.getCurrentPosition()
+            .timeout(const Duration(seconds: 7));
+      } catch (_) {
+        return await Geolocator.getLastKnownPosition();
+      }
     } catch (_) {
       return null;
     }
@@ -242,9 +257,16 @@ class _SosScreenState extends State<SosScreen>
         ? '${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}'
         : 'N/A';
 
+    String? videoUrl;
+    String? videoError;
     try {
-      final videoUrl = await _uploadVideoToCloudinary(_sosVideoFile!);
+      videoUrl = await _uploadVideoToCloudinary(_sosVideoFile!);
+    } catch (e) {
+      videoError = '$e';
+      debugPrint('SOS video upload error: $e');
+    }
 
+    try {
       final docRef =
           await FirebaseFirestore.instance.collection('sos_alerts').add({
         'userName': userName,
@@ -252,7 +274,8 @@ class _SosScreenState extends State<SosScreen>
         'icePhone': icePhone,
         'incidentType': incidentLabel,
         'videoUrl': videoUrl,
-        'hasVideo': videoUrl != null,
+        'hasVideo': videoUrl != null && videoUrl.isNotEmpty,
+        if (videoError != null) 'videoError': videoError,
         'source': 'sos_button',
         'locationText': locText,
         'lat': pos?.latitude,
@@ -269,16 +292,24 @@ class _SosScreenState extends State<SosScreen>
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${app.t('sos_sent_ok')} ($incidentLabel)'),
+            content: Text(
+              videoError == null
+                  ? '${app.t('sos_sent_ok')} ($incidentLabel)'
+                  : '${app.t('sos_sent_ok')} (بێ ڤیدیۆ: $videoError)',
+            ),
+            duration: const Duration(seconds: 5),
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('SOS Firestore error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(app.t('weak_net_sms')),
+            content: Text('${app.t('weak_net_sms')}\n($e)'),
+            duration: const Duration(seconds: 6),
+            backgroundColor: AppTheme.primaryRed,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -305,7 +336,7 @@ class _SosScreenState extends State<SosScreen>
       builder: (context, snap) {
         final docs = snap.data?.docs ?? [];
         if (docs.isEmpty) return const SizedBox.shrink();
-        final data = docs.first.data() as Map<String, dynamic>;
+        final data = docs.first.data() as Map;
         final blood = '${data['blood'] ?? ''}';
         final hospital = '${data['hospital'] ?? ''}';
 

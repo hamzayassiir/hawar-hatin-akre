@@ -2,19 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/services/push_sender_service.dart';
 import '../../core/services/request_status_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/request_status_badge.dart';
 
 String _trPh(AppController app, String key) {
-  const texts = <AppLanguage, Map<String, String>>{
+  const texts = {
     AppLanguage.sorani: {
       'portal_title': 'پۆرتاڵی سەیدەلییەکان',
       'not_authorized':
@@ -293,7 +293,12 @@ class PharmacyPortalScreen extends StatelessWidget {
                             backgroundColor: AppTheme.primaryRed,
                             foregroundColor: Colors.white,
                           ),
-                          onPressed: () => FirebaseAuth.instance.signOut(),
+                          onPressed: () async {
+                            await NotificationService.instance
+                                .setPharmacySubscription(false)
+                                .catchError((_) {});
+                            await FirebaseAuth.instance.signOut();
+                          },
                           icon: const Icon(Icons.logout_rounded),
                           label: Text(_trPh(app, 'logout_switch')),
                         ),
@@ -356,8 +361,8 @@ class _PharmacyLoginViewState extends State<_PharmacyLoginView> {
           return;
         }
       }
-      FirebaseMessaging.instance
-          .subscribeToTopic('pharmacies_akre')
+      await NotificationService.instance
+          .setPharmacySubscription(true)
           .catchError((_) {});
     } on FirebaseAuthException catch (e) {
       if (mounted) {
@@ -509,9 +514,11 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
   }
 
   Future<void> _loadProfile() async {
-    FirebaseMessaging.instance
-        .subscribeToTopic('pharmacies_akre')
-        .catchError((_) {});
+    unawaited(
+      NotificationService.instance
+          .setPharmacySubscription(true)
+          .catchError((_) {}),
+    );
 
     try {
       final doc = await FirebaseFirestore.instance
@@ -766,14 +773,18 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
     final mapsUrl =
         'https://www.google.com/maps/dir/?api=1&destination=$_lat,$_lng&travelmode=driving';
 
+    String requesterToken = '';
+
     final accepted =
         await FirebaseFirestore.instance.runTransaction<bool>((tx) async {
       final fresh = await tx.get(doc.reference);
-      final currentStatus =
-          '${(fresh.data() as Map<String, dynamic>?)?['status'] ?? 'pending'}';
+      final freshData = fresh.data() as Map<String, dynamic>?;
+      final currentStatus = '${freshData?['status'] ?? 'pending'}';
       if (currentStatus == 'accepted' || currentStatus == 'completed') {
         return false;
       }
+
+      requesterToken = '${freshData?['requesterFcmToken'] ?? ''}';
 
       tx.update(doc.reference, {
         'status': 'accepted',
@@ -794,9 +805,7 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
       return true;
     });
 
-    if (accepted) {
-      final reqData = doc.data() as Map<String, dynamic>?;
-      final requesterToken = '${reqData?['requesterFcmToken'] ?? ''}';
+    if (accepted && requesterToken.trim().isNotEmpty) {
       unawaited(
         PushSenderService.sendAcceptedAlertToRequester(
           requesterFcmToken: requesterToken,
@@ -841,8 +850,8 @@ class _PharmacyDashboardViewState extends State<_PharmacyDashboardView> {
             icon: const Icon(Icons.logout_rounded),
             tooltip: _trPh(app, 'logout_tip'),
             onPressed: () async {
-              FirebaseMessaging.instance
-                  .unsubscribeFromTopic('pharmacies_akre')
+              await NotificationService.instance
+                  .setPharmacySubscription(false)
                   .catchError((_) {});
               await FirebaseAuth.instance.signOut();
             },

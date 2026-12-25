@@ -51,7 +51,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
           visibility: NotificationVisibility.public,
           icon: '@mipmap/ic_launcher',
         ),
-       iOS: DarwinNotificationDetails(
+        iOS: DarwinNotificationDetails(
           presentAlert: true,
           presentBadge: true,
           presentSound: true,
@@ -67,7 +67,8 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const String emergencyChannelId = 'hawarhatin_emergency_channel';
-  static const String reminderChannelId = 'hawarhatin_medicine_reminder_channel';
+  static const String reminderChannelId =
+      'hawarhatin_medicine_reminder_channel';
   static const String _deviceIdKey = 'hawar_device_id';
 
   final FirebaseMessaging _fcm = FirebaseMessaging.instance;
@@ -192,6 +193,10 @@ class NotificationService {
     final savedBlood = prefs.getString('med_blood');
     if (savedBlood != null && savedBlood.isNotEmpty) {
       await subscribeToBloodGroup(savedBlood);
+    }
+
+    if (prefs.getBool('is_pharmacy_subscribed') == true) {
+      await _fcm.subscribeToTopic('pharmacies_akre');
     }
 
     await rescheduleAllSavedReminders();
@@ -383,6 +388,17 @@ class NotificationService {
       await _fcm.subscribeToTopic('akre_admins');
     } else {
       await _fcm.unsubscribeFromTopic('akre_admins');
+    }
+  }
+
+  Future<void> setPharmacySubscription(bool isPharmacy) async {
+    if (kIsWeb) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('is_pharmacy_subscribed', isPharmacy);
+    if (isPharmacy) {
+      await _fcm.subscribeToTopic('pharmacies_akre');
+    } else {
+      await _fcm.unsubscribeFromTopic('pharmacies_akre');
     }
   }
 }
